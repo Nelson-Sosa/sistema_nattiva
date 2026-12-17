@@ -191,18 +191,11 @@ Puedes crear un script Node.js temporal para esto (ver ejemplo en la documentaci
 
 ### Logo Principal
 
-1. Coloca tu logo en `public/logo-nattiva.png`
-2. Actualiza `src/config/brand.js`:
+El sistema usa una letra "N" estilizada como logo por defecto. 
 
-```javascript
-export const BRAND = {
-  name: "NATTIVA",
-  fullName: "Sistema Nattiva",
-  logo: "/logo-nattiva.png", // ← actualiza aquí
-  slogan: "Tu slogan personalizado",
-  description: "Tu descripción personalizada"
-};
-```
+Para personalizarlo puedes:
+1. Mantener el logo de texto editando `src/config/brand.js`
+2. O reemplazar el componente en `src/components/layout/Sidebar.jsx` y `src/pages/auth/Login.jsx` y `src/pages/auth/Register.jsx`
 
 ### Favicon
 
