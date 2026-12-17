@@ -24,17 +24,17 @@ service cloud.firestore {
 
     // Categories collection
     match /categories/{categoryId} {
-      // Any user can read categories
-      allow read: if true;
+      // Only authenticated users can read categories
+      allow read: if isAuthenticated();
       // Only admin can create, update, delete
       allow create: if isAdmin();
       allow update: if isAdmin();
       allow delete: if isAdmin();
     }
 
-    // Products collection (basic rules for now)
+    // Products collection
     match /products/{productId} {
-      allow read: if true;
+      allow read: if isAuthenticated();
       allow create: if isAdmin();
       allow update: if isAdmin();
       allow delete: if isAdmin();
@@ -54,6 +54,22 @@ service cloud.firestore {
       allow create: if isAdmin();
       allow update: if isAdmin();
       allow delete: if false;
+    }
+
+    // Clients collection
+    match /clients/{clientId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Gastos Operativos collection
+    match /gastos_operativos/{gastoId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
     }
 
     // Deny everything else

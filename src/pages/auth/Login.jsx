@@ -23,7 +23,7 @@ export default function Login() {
       if (user.role === "admin") {
         navigate("/admin/dashboard");
       } else {
-        navigate("/catalogo");
+        navigate("/login");
       }
     }
   }, [user, navigate]);
@@ -44,7 +44,8 @@ export default function Login() {
       if (userData && userData.role === "admin") {
         navigate("/admin/dashboard");
       } else {
-        navigate("/catalogo");
+        toast.error("No tienes permisos de administrador");
+        navigate("/login");
       }
     } catch (error) {
       console.error("[Auth] Login error:", error.code, error.message);
@@ -141,7 +142,8 @@ export default function Login() {
               if (userData && userData.role === "admin") {
                 navigate("/admin/dashboard");
               } else {
-                navigate("/catalogo");
+                toast.error("No tienes permisos de administrador");
+                navigate("/login");
               }
             } catch (error) {
               if (error.code === "auth/popup-closed-by-user") return;

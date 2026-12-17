@@ -31,7 +31,7 @@ export default function Home() {
             Tu rol es: <span className="capitalize text-primary">{user.role}</span>
           </p>
           <p className="mt-6 text-sm text-gray-500">
-            El catálogo de productos estará disponible próximamente.
+            No tienes permisos de administrador para acceder al sistema.
           </p>
         </div>
       </div>

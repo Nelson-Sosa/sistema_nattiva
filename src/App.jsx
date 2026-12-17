@@ -5,7 +5,6 @@ import { AuthProvider } from "./context/AuthContext";
 import AdminRoute from "./routes/AdminRoute";
 
 const AdminLayout = lazy(() => import("./components/layout/AdminLayout"));
-const PublicLayout = lazy(() => import("./components/public/PublicLayout"));
 const Login = lazy(() => import("./pages/auth/Login"));
 const Register = lazy(() => import("./pages/auth/Register"));
 const Dashboard = lazy(() => import("./pages/admin/Dashboard"));
@@ -19,8 +18,6 @@ const Clients = lazy(() => import("./pages/admin/Clients"));
 const ClientDetail = lazy(() => import("./pages/admin/ClientDetail"));
 const GastosOperativos = lazy(() => import("./pages/admin/GastosOperativos"));
 const Pedidos = lazy(() => import("./pages/admin/Pedidos"));
-const Catalog = lazy(() => import("./pages/public/Catalog"));
-const ProductPublicDetail = lazy(() => import("./pages/public/ProductPublicDetail"));
 
 function PageLoader() {
   return (
@@ -39,7 +36,7 @@ function App() {
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
-            <Route path="/" element={<Navigate to="/catalogo" replace />} />
+            <Route path="/" element={<Navigate to="/login" replace />} />
 
             <Route
               path="/admin"
@@ -63,14 +60,7 @@ function App() {
               <Route path="pedidos" element={<Pedidos />} />
             </Route>
 
-            <Route path="/catalogo" element={<PublicLayout />}>
-              <Route index element={<Catalog />} />
-              <Route path=":id" element={<ProductPublicDetail />} />
-            </Route>
-
-            <Route path="/dashboard" element={<Navigate to="/admin/dashboard" replace />} />
-            <Route path="/dashboard/*" element={<Navigate to="/admin/dashboard" replace />} />
-            <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
+            <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
         </Suspense>
       </AuthProvider>

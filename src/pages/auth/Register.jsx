@@ -39,7 +39,7 @@ export default function Register() {
       if (userData && userData.role === "admin") {
         navigate("/admin/dashboard");
       } else {
-        navigate("/catalogo");
+        navigate("/login");
       }
     } catch (error) {
       console.error("[Auth] Register error:", error.code, error.message);
