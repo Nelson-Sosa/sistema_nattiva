@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X, Package, ShoppingCart } from "lucide-react";
+import { X, Package, ShoppingCart, Check } from "lucide-react";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { getVariantsWithStock, formatVariantName } from "../../utils/variantUtils";
 import toast from "react-hot-toast";
@@ -111,17 +111,28 @@ export default function VariantSelectorModal({ product, onSelect, onClose }) {
                     <tr
                       key={variant.id}
                       onClick={() => handleToggleVariant(variant.id)}
-                      className={`cursor-pointer transition-colors ${
+                      className={`cursor-pointer transition-all ${
                         isSelected 
-                          ? "bg-primary-light/30" 
+                          ? "bg-primary/10 border-l-4 border-l-primary shadow-sm" 
                           : "hover:bg-gray-50"
                       }`}
                     >
                       <td className="px-4 py-3">
-                        <span className="font-semibold text-gray-800">{variant.size}</span>
+                        <div className="flex items-center gap-2">
+                          {isSelected && (
+                            <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary">
+                              <Check className="h-3 w-3 text-white" />
+                            </div>
+                          )}
+                          <span className={`font-semibold ${isSelected ? 'text-primary' : 'text-gray-800'}`}>
+                            {variant.size}
+                          </span>
+                        </div>
                       </td>
                       <td className="px-4 py-3">
-                        <span className="text-gray-700">{variant.color}</span>
+                        <span className={`${isSelected ? 'text-primary font-medium' : 'text-gray-700'}`}>
+                          {variant.color}
+                        </span>
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
@@ -135,7 +146,7 @@ export default function VariantSelectorModal({ product, onSelect, onClose }) {
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        <span className="font-semibold text-gray-800">
+                        <span className={`font-semibold ${isSelected ? 'text-primary' : 'text-gray-800'}`}>
                           {formatCurrency(product.salePrice)}
                         </span>
                       </td>
