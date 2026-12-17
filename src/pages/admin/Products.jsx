@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, ShieldBan } from "lucide-react";
+import { Plus, ShieldBan, Zap, Settings } from "lucide-react";
 import toast from "react-hot-toast";
 
 import { useAuth } from "../../context/AuthContext";
@@ -23,6 +23,7 @@ import {
   DeleteProductDialog,
   EmptyProducts,
 } from "../../components/products";
+import ProductFormQuick from "../../components/products/ProductFormQuick";
 
 export default function Products() {
   const navigate = useNavigate();
@@ -43,6 +44,7 @@ export default function Products() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [modalLoading, setModalLoading] = useState(false);
+  const [formMode, setFormMode] = useState("quick"); // "quick" | "complete"
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -84,19 +86,22 @@ export default function Products() {
     return result;
   }, [products, search, filters]);
 
-  function openCreateModal() {
+  function openCreateModal(mode = "quick") {
     setEditingProduct(null);
+    setFormMode(mode);
     setModalOpen(true);
   }
 
   function openEditModal(prod) {
     setEditingProduct(prod);
+    setFormMode("complete"); // Siempre usar modo completo al editar
     setModalOpen(true);
   }
 
   function closeModal() {
     setModalOpen(false);
     setEditingProduct(null);
+    setFormMode("quick");
   }
 
   async function handleSubmit(formData) {
@@ -222,18 +227,29 @@ export default function Products() {
           title=""
           description=""
           action={
-            <button
-              onClick={openCreateModal}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-dark sm:w-auto"
-            >
-              <Plus className="h-4 w-4" />
-              Nuevo producto
-            </button>
+            <div className="flex gap-2">
+              <button
+                onClick={() => openCreateModal("quick")}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-dark"
+              >
+                <Zap className="h-4 w-4" />
+                <span className="hidden sm:inline">Crear rápido</span>
+                <span className="sm:hidden">Rápido</span>
+              </button>
+              <button
+                onClick={() => openCreateModal("complete")}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border-2 border-primary bg-white px-5 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-primary-light/20"
+              >
+                <Settings className="h-4 w-4" />
+                <span className="hidden sm:inline">Crear completo</span>
+                <span className="sm:hidden">Completo</span>
+              </button>
+            </div>
           }
         />
 
         {products.length === 0 ? (
-          <EmptyProducts onCreate={openCreateModal} />
+          <EmptyProducts onCreate={() => openCreateModal("quick")} />
         ) : (
           <>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -299,9 +315,37 @@ export default function Products() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-border px-6 py-4">
-              <h2 className="text-lg font-semibold text-gray-800">
-                {editingProduct ? "Editar producto" : "Nuevo producto"}
-              </h2>
+              <div className="flex items-center gap-3">
+                <h2 className="text-lg font-semibold text-gray-800">
+                  {editingProduct ? "Editar producto" : "Nuevo producto"}
+                </h2>
+                {!editingProduct && (
+                  <div className="flex items-center gap-1 rounded-full bg-gray-100 p-0.5">
+                    <button
+                      onClick={() => setFormMode("quick")}
+                      className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                        formMode === "quick"
+                          ? "bg-primary text-white"
+                          : "text-gray-600 hover:text-gray-800"
+                      }`}
+                    >
+                      <Zap className="inline h-3 w-3 mr-1" />
+                      Rápido
+                    </button>
+                    <button
+                      onClick={() => setFormMode("complete")}
+                      className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                        formMode === "complete"
+                          ? "bg-primary text-white"
+                          : "text-gray-600 hover:text-gray-800"
+                      }`}
+                    >
+                      <Settings className="inline h-3 w-3 mr-1" />
+                      Completo
+                    </button>
+                  </div>
+                )}
+              </div>
               <button
                 onClick={closeModal}
                 className="rounded-lg p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
@@ -310,14 +354,23 @@ export default function Products() {
               </button>
             </div>
             <div className="px-6 py-5 max-h-[calc(100vh-12rem)] overflow-y-auto">
-              <ProductForm
-                key={editingProduct?.id || "new"}
-                initialData={editingProduct}
-                categories={categories}
-                onSubmit={handleSubmit}
-                onCancel={closeModal}
-                loading={modalLoading}
-              />
+              {formMode === "quick" && !editingProduct ? (
+                <ProductFormQuick
+                  key="new-quick"
+                  onSubmit={handleSubmit}
+                  onCancel={closeModal}
+                  loading={modalLoading}
+                />
+              ) : (
+                <ProductForm
+                  key={editingProduct?.id || "new"}
+                  initialData={editingProduct}
+                  categories={categories}
+                  onSubmit={handleSubmit}
+                  onCancel={closeModal}
+                  loading={modalLoading}
+                />
+              )}
             </div>
           </div>
         </div>
