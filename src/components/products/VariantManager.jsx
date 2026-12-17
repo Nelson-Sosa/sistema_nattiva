@@ -2,20 +2,28 @@ import { useState } from "react";
 import { Plus, Trash2, Package } from "lucide-react";
 import { generateVariantSku } from "../../utils/variantUtils";
 
-const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
+const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "38", "40", "42", "44", "46", "48", "50", "2", "4", "6", "8", "10", "12", "14", "16", "Único", "One Size"];
 const COLORS = [
   { name: "Negro", hex: "#000000" },
   { name: "Blanco", hex: "#FFFFFF" },
   { name: "Gris", hex: "#6B7280" },
   { name: "Rojo", hex: "#EF4444" },
   { name: "Azul", hex: "#3B82F6" },
+  { name: "Azul Marino", hex: "#001f3f" },
+  { name: "Celeste", hex: "#87CEEB" },
   { name: "Verde", hex: "#10B981" },
+  { name: "Verde Militar", hex: "#4b5320" },
   { name: "Amarillo", hex: "#F59E0B" },
   { name: "Rosa", hex: "#EC4899" },
+  { name: "Fucsia", hex: "#FF00FF" },
   { name: "Naranja", hex: "#F97316" },
   { name: "Morado", hex: "#8B5CF6" },
+  { name: "Violeta", hex: "#9400D3" },
+  { name: "Bordó", hex: "#800020" },
   { name: "Beige", hex: "#D4A574" },
   { name: "Marrón", hex: "#92400E" },
+  { name: "Turquesa", hex: "#40E0D0" },
+  { name: "Coral", hex: "#FF7F50" },
 ];
 
 export default function VariantManager({ 
@@ -32,13 +40,18 @@ export default function VariantManager({
   });
 
   function handleAddVariant() {
-    if (!newVariant.size || !newVariant.color) {
+    // Normalizar valores
+    const normalizedSize = newVariant.size.trim().toUpperCase();
+    const normalizedColor = newVariant.color.trim();
+    
+    if (!normalizedSize || !normalizedColor) {
       return;
     }
 
     // Verificar si ya existe esa combinación
     const exists = variants.some(
-      v => v.size === newVariant.size && v.color === newVariant.color
+      v => v.size.toUpperCase() === normalizedSize && 
+           v.color.toLowerCase() === normalizedColor.toLowerCase()
     );
 
     if (exists) {
@@ -46,13 +59,20 @@ export default function VariantManager({
       return;
     }
 
+    // Buscar el hex del color si existe en las sugerencias
+    const colorData = COLORS.find(
+      c => c.name.toLowerCase() === normalizedColor.toLowerCase()
+    );
+    const colorHex = colorData?.hex || "#6B7280"; // Gris por defecto
+
     // Generar SKU automático
-    const sku = generateVariantSku(baseSku, newVariant.size, newVariant.color);
+    const sku = generateVariantSku(baseSku, normalizedSize, normalizedColor);
 
     const variant = {
       id: Date.now().toString(),
-      size: newVariant.size,
-      color: newVariant.color,
+      size: normalizedSize,
+      color: normalizedColor,
+      colorHex: colorHex,
       stock: Number(newVariant.stock) || 0,
       sku
     };
@@ -86,20 +106,31 @@ export default function VariantManager({
       return;
     }
 
-    const sizesToAdd = newVariant.size ? [newVariant.size] : SIZES;
-    const colorsToAdd = newVariant.color ? [newVariant.color] : COLORS.map(c => c.name);
+    const sizesToAdd = newVariant.size ? [newVariant.size.trim().toUpperCase()] : SIZES;
+    const colorsToAdd = newVariant.color ? [newVariant.color.trim()] : COLORS.map(c => c.name);
     const newVariants = [];
 
     sizesToAdd.forEach(size => {
       colorsToAdd.forEach(color => {
         // Verificar si ya existe
-        const exists = variants.some(v => v.size === size && v.color === color);
+        const exists = variants.some(
+          v => v.size.toUpperCase() === size.toUpperCase() && 
+               v.color.toLowerCase() === color.toLowerCase()
+        );
         if (!exists) {
           const sku = generateVariantSku(baseSku, size, color);
+          
+          // Buscar hex del color
+          const colorData = COLORS.find(
+            c => c.name.toLowerCase() === color.toLowerCase()
+          );
+          const colorHex = colorData?.hex || "#6B7280";
+          
           newVariants.push({
             id: `${Date.now()}-${size}-${color}`,
-            size,
-            color,
+            size: size.toUpperCase(),
+            color: color,
+            colorHex: colorHex,
             stock: Number(newVariant.stock) || 0,
             sku
           });
@@ -154,16 +185,21 @@ export default function VariantManager({
             <label className="mb-1.5 block text-xs font-medium text-gray-700">
               Talle <span className="text-red-500">*</span>
             </label>
-            <select
+            <input
+              type="text"
+              list="sizes-datalist"
               value={newVariant.size}
               onChange={(e) => setNewVariant(prev => ({ ...prev, size: e.target.value }))}
               className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-            >
-              <option value="">Seleccionar</option>
+              placeholder="Ej: M, 42, Único"
+              autoComplete="off"
+            />
+            <datalist id="sizes-datalist">
               {SIZES.map(size => (
-                <option key={size} value={size}>{size}</option>
+                <option key={size} value={size} />
               ))}
-            </select>
+            </datalist>
+            <p className="mt-1 text-xs text-gray-500">💡 Escribí o elegí de las sugerencias</p>
           </div>
 
           {/* Color */}
@@ -171,18 +207,21 @@ export default function VariantManager({
             <label className="mb-1.5 block text-xs font-medium text-gray-700">
               Color <span className="text-red-500">*</span>
             </label>
-            <select
+            <input
+              type="text"
+              list="colors-datalist"
               value={newVariant.color}
               onChange={(e) => setNewVariant(prev => ({ ...prev, color: e.target.value }))}
               className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-            >
-              <option value="">Seleccionar</option>
+              placeholder="Ej: Negro, Azul Marino"
+              autoComplete="off"
+            />
+            <datalist id="colors-datalist">
               {COLORS.map(color => (
-                <option key={color.name} value={color.name}>
-                  {color.name}
-                </option>
+                <option key={color.name} value={color.name} />
               ))}
-            </select>
+            </datalist>
+            <p className="mt-1 text-xs text-gray-500">💡 Escribí o elegí de las sugerencias</p>
           </div>
 
           {/* Stock */}
@@ -244,7 +283,10 @@ export default function VariantManager({
               </thead>
               <tbody className="divide-y divide-gray-100 bg-white">
                 {variants.map((variant) => {
-                  const colorData = COLORS.find(c => c.name === variant.color);
+                  // Buscar color en lista o usar el hex guardado
+                  const colorData = COLORS.find(c => c.name.toLowerCase() === variant.color.toLowerCase());
+                  const displayHex = variant.colorHex || colorData?.hex || "#6B7280";
+                  
                   return (
                     <tr key={variant.id} className="hover:bg-gray-50">
                       <td className="px-4 py-3">
@@ -252,12 +294,10 @@ export default function VariantManager({
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          {colorData && (
-                            <span
-                              className="h-4 w-4 rounded-full border border-gray-300"
-                              style={{ backgroundColor: colorData.hex }}
-                            />
-                          )}
+                          <span
+                            className="h-4 w-4 rounded-full border border-gray-300"
+                            style={{ backgroundColor: displayHex }}
+                          />
                           <span className="text-gray-700">{variant.color}</span>
                         </div>
                       </td>
