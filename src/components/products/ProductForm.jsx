@@ -7,13 +7,11 @@ import {
   validateSalePrice,
   validateStock,
   validateSku,
-  validateAttributes,
 } from "../../utils/productValidation";
 import { validateVariants, calculateTotalStock } from "../../utils/variantUtils";
 import { getCategories } from "../../services/categoryService";
 import { generateSku } from "../../services/productService";
 import ProductGallery from "./ProductGallery";
-import ProductAttributes from "./ProductAttributes";
 import VariantManager from "./VariantManager";
 
 function buildInitial(initialData) {
@@ -31,7 +29,6 @@ function buildInitial(initialData) {
       variants: [],
       status: "active",
       images: [],
-      attributes: [],
     };
   }
   return {
@@ -47,7 +44,6 @@ function buildInitial(initialData) {
     variants: initialData.variants || [],
     status: initialData.status || "active",
     images: initialData.images || [],
-    attributes: initialData.attributes || [],
   };
 }
 
@@ -125,14 +121,6 @@ export default function ProductForm({ initialData, categories, onSubmit, onCance
     }
   }
 
-  function handleAttributesChange(attributes) {
-    setForm((prev) => ({ ...prev, attributes }));
-    setErrors((prev) => {
-      const { attributes: attrErr, ...rest } = prev;
-      return rest;
-    });
-  }
-
   function handleVariantsChange(variants) {
     setForm((prev) => ({ ...prev, variants }));
     setErrors((prev) => {
@@ -168,9 +156,6 @@ export default function ProductForm({ initialData, categories, onSubmit, onCance
       if (err) newErrors[f] = err;
     }
     if (!form.categoryId) newErrors.categoryId = "La categoría es obligatoria.";
-
-    const attrErrors = validateAttributes(form.attributes);
-    if (attrErrors) newErrors.attributes = attrErrors;
 
     // Validar variantes si están habilitadas
     if (form.hasVariants) {
@@ -514,23 +499,6 @@ export default function ProductForm({ initialData, categories, onSubmit, onCance
             />
             {errors.minimumStock && !form.hasVariants && <p className="mt-1 text-xs text-red-500">{errors.minimumStock}</p>}
           </div>
-        </div>
-      </div>
-
-      {/* ATRIBUTOS */}
-      <div>
-        <h3 className="text-sm font-semibold uppercase tracking-wider text-gray-500">
-          Atributos (Opcional)
-        </h3>
-        <p className="mt-1 text-xs text-gray-400">
-          Agrega atributos como Color, Talle, Calce, etc. En futuras fases podrán convertirse en variantes con stock independiente.
-        </p>
-        <div className="mt-4">
-          <ProductAttributes
-            attributes={form.attributes}
-            onChange={handleAttributesChange}
-            errors={errors.attributes}
-          />
         </div>
       </div>
 

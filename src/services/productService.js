@@ -81,7 +81,6 @@ export async function createProduct(data, userId) {
   const docRef = await addDoc(collection(db, COLLECTION), {
     ...sanitized,
     images: data.images || [],
-    attributes: data.attributes || [],
     hasVariants: data.hasVariants || false,
     variants: data.variants || [],
     createdAt: serverTimestamp(),
@@ -109,7 +108,6 @@ export async function updateProduct(id, data, userId) {
   await updateDoc(doc(db, COLLECTION, id), {
     ...sanitized,
     images: data.images || [],
-    attributes: data.attributes || [],
     hasVariants: data.hasVariants || false,
     variants: data.variants || [],
     updatedAt: serverTimestamp(),
@@ -141,7 +139,6 @@ export async function duplicateProduct(id, userId) {
     salePrice,
     minimumStock,
     images,
-    attributes,
   } = original;
 
   let newName = name + " (copia)";
@@ -162,7 +159,6 @@ export async function duplicateProduct(id, userId) {
     minimumStock,
     status: "inactive",
     images: images || [],
-    attributes: attributes || [],
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
     createdBy: userId,
