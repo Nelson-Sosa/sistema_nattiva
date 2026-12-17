@@ -30,8 +30,6 @@ export default function ProductCard({ product, onEdit, onToggleStatus, onDelete,
             />
           ) : (
             <CategoryPlaceholder
-              categoryId={product.categoryId}
-              categoryName={product.categoryName}
               size="sm"
               className="h-full w-full"
             />

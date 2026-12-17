@@ -59,8 +59,6 @@ function ProductCard({ product, cart, onAddToCart }) {
           <img src={imageUrl} alt={product.name} className="h-full w-full rounded-lg object-cover" />
         ) : (
           <CategoryPlaceholder
-            categoryId={product.categoryId}
-            categoryName={product.categoryName}
             size="sm"
             className="h-full w-full"
           />

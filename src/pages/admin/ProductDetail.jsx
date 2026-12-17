@@ -199,10 +199,7 @@ export default function ProductDetail() {
                   />
                 ) : (
                   <CategoryPlaceholder
-                    categoryId={product.categoryId}
-                    categoryName={product.categoryName || categoryMap[product.categoryId]}
                     size="xl"
-                    showBadge={true}
                   />
                 )}
               </div>
