@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { X, Package, Plus, Minus, ShoppingCart } from "lucide-react";
+import { X, Package, ShoppingCart } from "lucide-react";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { getVariantsWithStock, formatVariantName } from "../../utils/variantUtils";
 import toast from "react-hot-toast";
 
 export default function VariantSelectorModal({ product, onSelect, onClose }) {
-  // Estado: { variantId: quantity }
-  const [selectedVariants, setSelectedVariants] = useState({});
+  // Estado: Set de IDs de variantes seleccionadas
+  const [selectedVariants, setSelectedVariants] = useState(new Set());
   
   const availableVariants = getVariantsWithStock(product.variants || []);
   
@@ -14,45 +14,32 @@ export default function VariantSelectorModal({ product, onSelect, onClose }) {
     return null;
   }
 
-  function handleIncrement(variantId, maxStock) {
+  function handleToggleVariant(variantId) {
     setSelectedVariants(prev => {
-      const current = prev[variantId] || 0;
-      if (current >= maxStock) {
-        toast.error(`Stock máximo: ${maxStock}`);
-        return prev;
+      const newSet = new Set(prev);
+      if (newSet.has(variantId)) {
+        newSet.delete(variantId);
+      } else {
+        newSet.add(variantId);
       }
-      return { ...prev, [variantId]: current + 1 };
-    });
-  }
-
-  function handleDecrement(variantId) {
-    setSelectedVariants(prev => {
-      const current = prev[variantId] || 0;
-      if (current <= 0) return prev;
-      
-      const newValue = current - 1;
-      if (newValue === 0) {
-        const { [variantId]: removed, ...rest } = prev;
-        return rest;
-      }
-      return { ...prev, [variantId]: newValue };
+      return newSet;
     });
   }
 
   function handleConfirm() {
-    const selectedCount = Object.keys(selectedVariants).length;
+    const selectedCount = selectedVariants.size;
     
     if (selectedCount === 0) {
       toast.error("Seleccioná al menos una variante");
       return;
     }
 
-    // Agregar todas las variantes seleccionadas
-    Object.entries(selectedVariants).forEach(([variantId, quantity]) => {
+    // Agregar todas las variantes seleccionadas (cantidad = 1)
+    selectedVariants.forEach((variantId) => {
       const variant = availableVariants.find(v => v.id === variantId);
-      if (variant && quantity > 0) {
-        // Llamar onSelect con la variante y cantidad
-        onSelect(variant, quantity);
+      if (variant) {
+        // Llamar onSelect con la variante y cantidad 1
+        onSelect(variant, 1);
       }
     });
 
@@ -65,10 +52,7 @@ export default function VariantSelectorModal({ product, onSelect, onClose }) {
     onClose();
   }
 
-  const totalItems = Object.values(selectedVariants).reduce((sum, qty) => sum + qty, 0);
-  const totalAmount = Object.entries(selectedVariants).reduce((sum, [variantId, qty]) => {
-    return sum + (product.salePrice * qty);
-  }, 0);
+  const selectedCount = selectedVariants.size;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -78,9 +62,9 @@ export default function VariantSelectorModal({ product, onSelect, onClose }) {
           <div>
             <h3 className="text-lg font-bold text-gray-800">Seleccionar Talles y Colores</h3>
             <p className="mt-0.5 text-sm text-gray-500">{product.name}</p>
-            {totalItems > 0 && (
+            {selectedCount > 0 && (
               <p className="mt-1 text-sm font-semibold text-primary">
-                {totalItems} {totalItems === 1 ? 'unidad' : 'unidades'} seleccionadas
+                {selectedCount} {selectedCount === 1 ? 'variante seleccionada' : 'variantes seleccionadas'}
               </p>
             )}
           </div>
@@ -97,7 +81,7 @@ export default function VariantSelectorModal({ product, onSelect, onClose }) {
           <div className="mb-4 flex items-center gap-2 rounded-lg bg-blue-50 px-4 py-3">
             <ShoppingCart className="h-5 w-5 text-blue-600" />
             <p className="text-sm text-blue-700">
-              Usá los botones [+] y [−] para agregar múltiples variantes
+              Hacé clic en las variantes que querés agregar. La cantidad la ajustás en el carrito.
             </p>
           </div>
 
@@ -117,22 +101,19 @@ export default function VariantSelectorModal({ product, onSelect, onClose }) {
                   <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
                     Precio
                   </th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-gray-600">
-                    Cantidad
-                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {availableVariants.map((variant) => {
-                  const quantity = selectedVariants[variant.id] || 0;
-                  const isSelected = quantity > 0;
+                  const isSelected = selectedVariants.has(variant.id);
                   
                   return (
                     <tr
                       key={variant.id}
-                      className={`transition-colors ${
+                      onClick={() => handleToggleVariant(variant.id)}
+                      className={`cursor-pointer transition-colors ${
                         isSelected 
-                          ? "bg-primary-light/20" 
+                          ? "bg-primary-light/30" 
                           : "hover:bg-gray-50"
                       }`}
                     >
@@ -158,33 +139,6 @@ export default function VariantSelectorModal({ product, onSelect, onClose }) {
                           {formatCurrency(product.salePrice)}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center justify-center gap-2">
-                          <button
-                            onClick={() => handleDecrement(variant.id)}
-                            disabled={quantity === 0}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-gray-200 text-gray-700 transition-all hover:border-primary hover:bg-primary-light/20 hover:text-primary active:scale-95 disabled:cursor-not-allowed disabled:opacity-30"
-                          >
-                            <Minus className="h-4 w-4" />
-                          </button>
-                          
-                          <span className={`flex h-8 min-w-[40px] items-center justify-center rounded-lg px-2 text-sm font-bold ${
-                            isSelected 
-                              ? "bg-primary text-white" 
-                              : "bg-gray-100 text-gray-400"
-                          }`}>
-                            {quantity}
-                          </span>
-                          
-                          <button
-                            onClick={() => handleIncrement(variant.id, variant.stock)}
-                            disabled={quantity >= variant.stock}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-gray-200 text-gray-700 transition-all hover:border-primary hover:bg-primary-light/20 hover:text-primary active:scale-95 disabled:cursor-not-allowed disabled:opacity-30"
-                          >
-                            <Plus className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </td>
                     </tr>
                   );
                 })}
@@ -202,22 +156,6 @@ export default function VariantSelectorModal({ product, onSelect, onClose }) {
 
         {/* Footer */}
         <div className="border-t border-gray-200 bg-gray-50 px-6 py-4">
-          {totalItems > 0 && (
-            <div className="mb-4 rounded-lg bg-white border border-gray-200 p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-700">Total a agregar</p>
-                  <p className="text-xs text-gray-500">
-                    {totalItems} {totalItems === 1 ? 'unidad' : 'unidades'}
-                  </p>
-                </div>
-                <p className="text-2xl font-bold text-primary">
-                  {formatCurrency(totalAmount)}
-                </p>
-              </div>
-            </div>
-          )}
-          
           <div className="flex items-center justify-between gap-3">
             <button
               onClick={onClose}
@@ -227,13 +165,13 @@ export default function VariantSelectorModal({ product, onSelect, onClose }) {
             </button>
             <button
               onClick={handleConfirm}
-              disabled={totalItems === 0}
+              disabled={selectedCount === 0}
               className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:bg-primary-dark active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ShoppingCart className="h-4 w-4" />
-              {totalItems === 0 
+              {selectedCount === 0 
                 ? "Seleccionar variantes" 
-                : `Agregar ${totalItems === 1 ? '1 variante' : `${totalItems} variantes`}`
+                : `Agregar ${selectedCount === 1 ? '1 variante' : `${selectedCount} variantes`}`
               }
             </button>
           </div>
