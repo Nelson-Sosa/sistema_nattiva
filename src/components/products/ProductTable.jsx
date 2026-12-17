@@ -1,6 +1,7 @@
-import { Pencil, EyeOff, Eye, Trash2, ImageOff, Search, Tag } from "lucide-react";
+import { Pencil, EyeOff, Eye, Trash2, Search, Tag } from "lucide-react";
 import ProductStatusBadge from "./ProductStatusBadge";
 import StockBadge from "./StockBadge";
+import CategoryPlaceholder from "../ui/CategoryPlaceholder";
 import { getThumbImage } from "../../lib/cloudinary";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { calculateTotalStock } from "../../utils/variantUtils";
@@ -54,9 +55,10 @@ export default function ProductTable({ products, onEdit, onToggleStatus, onDelet
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center">
-                          <ImageOff className="h-5 w-5 text-gray-300" />
-                        </div>
+                        <CategoryPlaceholder
+                          size="sm"
+                          className="h-full w-full"
+                        />
                       )}
                     </div>
                     <div className="min-w-0">
