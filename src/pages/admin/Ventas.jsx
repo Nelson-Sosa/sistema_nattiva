@@ -10,9 +10,9 @@ import { formatCurrency } from "../../utils/formatCurrency";
 import { calculateDiscount } from "../../utils/calculateDiscount";
 import { getThumbImage } from "../../lib/cloudinary";
 import { hasAvailableStock, formatVariantName } from "../../utils/variantUtils";
+import { getCategoryColor, getProductInitials } from "../../utils/categoryColors";
 import PageContainer from "../../components/layout/PageContainer";
 import VariantSelectorModal from "../../components/pos/VariantSelectorModal";
-import CategoryPlaceholder from "../../components/ui/CategoryPlaceholder";
 
 function ProductCard({ product, cart, onAddToCart }) {
   // Verificar stock: si tiene variantes, verificar que al menos una tenga stock
@@ -28,13 +28,15 @@ function ProductCard({ product, cart, onAddToCart }) {
     ? cart.some(i => i.productId === product.id)
     : cart.find(i => i.productId === product.id);
     
-  const imageUrl = product.images?.[0] ? getThumbImage(product.images[0], 64) : null;
+  const imageUrl = product.images?.[0] ? getThumbImage(product.images[0], 80) : null;
+  const categoryColors = getCategoryColor(product.categoryName);
+  const initials = getProductInitials(product.name);
 
   return (
     <button
       onClick={() => !isOut && onAddToCart(product)}
       disabled={isOut}
-      className={`relative flex items-center gap-2.5 rounded-xl border-2 p-2.5 text-left transition-all active:scale-[0.98] sm:gap-3 sm:p-4 ${
+      className={`relative flex flex-col rounded-xl border-2 p-3 text-left transition-all active:scale-[0.98] ${
         isOut
           ? "cursor-not-allowed border-gray-100 bg-gray-50 opacity-50"
           : inCart
@@ -42,63 +44,83 @@ function ProductCard({ product, cart, onAddToCart }) {
           : "border-gray-200 bg-white hover:border-primary/40 hover:shadow-sm"
       }`}
     >
+      {/* Check indicator cuando está en el carrito */}
       {inCart && (
-        <span className="absolute -right-2 -top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-primary shadow-sm sm:h-7 sm:w-7">
-          <Check className="h-3 w-3 text-white sm:h-3.5 sm:w-3.5" />
+        <span className="absolute -right-2 -top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-primary shadow-md">
+          <Check className="h-4 w-4 text-white" />
         </span>
       )}
+      
+      {/* Contador de cantidad en móvil (solo para productos sin variantes) */}
       {inCart && !product.hasVariants && (
-        <span className="absolute -right-2 bottom-2 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white sm:hidden">
+        <span className="absolute -right-2 bottom-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-white shadow-md sm:hidden">
           {inCart.quantity}
         </span>
       )}
-      <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-lg sm:h-16 sm:w-16 ${
-        imageUrl ? "" : ""
-      } ${inCart ? "p-1" : ""}`}>
+
+      {/* Contenido principal */}
+      <div className="flex flex-col gap-2.5">
+        
+        {/* Imagen o Avatar con iniciales */}
         {imageUrl ? (
-          <img src={imageUrl} alt={product.name} className="h-full w-full rounded-lg object-cover" />
+          <div className="h-20 w-20 shrink-0 self-center overflow-hidden rounded-lg">
+            <img 
+              src={imageUrl} 
+              alt={product.name} 
+              className="h-full w-full object-cover"
+            />
+          </div>
         ) : (
-          <CategoryPlaceholder
-            size="sm"
-            className="h-full w-full"
-          />
-        )}
-      </div>
-      <div className="min-w-0 flex-1 sm:mt-2">
-        <p className="text-sm font-semibold text-gray-800 line-clamp-2 leading-tight">
-          {product.name}
-        </p>
-        <p className="mt-0.5 text-sm font-bold text-primary sm:mt-1 sm:text-base">
-          {formatCurrency(product.salePrice)}
-        </p>
-        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 sm:justify-center">
-          {product.hasVariants ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-600">
-              <Tag className="h-3 w-3" />
-              {product.variants?.length || 0} variantes
+          <div className={`h-12 w-12 shrink-0 self-center flex items-center justify-center rounded-lg border-2 ${categoryColors.bg} ${categoryColors.text} ${categoryColors.border}`}>
+            <span className="text-sm font-bold">
+              {initials}
             </span>
-          ) : (
-            isOut ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-medium text-red-600">
-                <X className="h-3 w-3" />
-                Sin stock
-              </span>
-            ) : isLow ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-600">
-                <AlertTriangle className="h-3 w-3" />
-                Stock: {product.stock}
+          </div>
+        )}
+
+        {/* Nombre del producto - Protagonista */}
+        <div className="flex-1 space-y-1.5">
+          <h3 className="text-sm font-semibold text-slate-800 leading-snug line-clamp-2 min-h-[2.5rem]">
+            {product.name}
+          </h3>
+
+          {/* Precio - whitespace-nowrap obligatorio */}
+          <p className="text-base font-bold text-primary whitespace-nowrap">
+            {formatCurrency(product.salePrice)}
+          </p>
+
+          {/* Badges de estado/variantes */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {product.hasVariants ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-600 whitespace-nowrap">
+                <Tag className="h-3 w-3" />
+                {product.variants?.length || 0} variantes
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-500">
-                Stock: {product.stock}
+              isOut ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-medium text-red-600 whitespace-nowrap">
+                  <X className="h-3 w-3" />
+                  Sin stock
+                </span>
+              ) : isLow ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-600 whitespace-nowrap">
+                  <AlertTriangle className="h-3 w-3" />
+                  Stock: {product.stock}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-500 whitespace-nowrap">
+                  Stock: {product.stock}
+                </span>
+              )
+            )}
+            
+            {/* Badge de cantidad en carrito (solo desktop, solo sin variantes) */}
+            {inCart && !isOut && !product.hasVariants && (
+              <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary whitespace-nowrap">
+                {inCart.quantity} en carrito
               </span>
-            )
-          )}
-          {inCart && !isOut && !product.hasVariants && (
-            <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
-              {inCart.quantity} en carrito
-            </span>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </button>
