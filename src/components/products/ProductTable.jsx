@@ -1,8 +1,9 @@
-import { Pencil, EyeOff, Eye, Trash2, ImageOff, Search } from "lucide-react";
+import { Pencil, EyeOff, Eye, Trash2, ImageOff, Search, Tag } from "lucide-react";
 import ProductStatusBadge from "./ProductStatusBadge";
 import StockBadge from "./StockBadge";
 import { getThumbImage } from "../../lib/cloudinary";
 import { formatCurrency } from "../../utils/formatCurrency";
+import { calculateTotalStock } from "../../utils/variantUtils";
 
 export default function ProductTable({ products, onEdit, onToggleStatus, onDelete, onViewDetail }) {
   return (
@@ -33,8 +34,11 @@ export default function ProductTable({ products, onEdit, onToggleStatus, onDelet
         <tbody className="divide-y divide-gray-100">
           {products.map((prod) => {
             const mainImage = getThumbImage(prod.images?.[0], 40);
-            const isLowStock = prod.stock <= prod.minimumStock && prod.stock > 0;
-            const isOutOfStock = prod.stock <= 0;
+            const displayStock = prod.hasVariants 
+              ? calculateTotalStock(prod.variants) 
+              : prod.stock;
+            const isLowStock = displayStock <= prod.minimumStock && displayStock > 0;
+            const isOutOfStock = displayStock <= 0;
 
             return (
               <tr key={prod.id} className="transition-colors hover:bg-gray-50/50">
@@ -56,9 +60,17 @@ export default function ProductTable({ products, onEdit, onToggleStatus, onDelet
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate font-medium text-gray-800 max-w-[200px]">
-                        {prod.name}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p className="truncate font-medium text-gray-800 max-w-[200px]">
+                          {prod.name}
+                        </p>
+                        {prod.hasVariants && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-600">
+                            <Tag className="h-2.5 w-2.5" />
+                            {prod.variants?.length || 0}
+                          </span>
+                        )}
+                      </div>
                       {prod.sku && (
                         <p className="text-xs text-gray-400">SKU: {prod.sku}</p>
                       )}
@@ -82,10 +94,15 @@ export default function ProductTable({ products, onEdit, onToggleStatus, onDelet
                           : "text-gray-700"
                       }`}
                     >
-                      {prod.stock}
+                      {displayStock}
                     </span>
-                    <StockBadge stock={prod.stock} minimumStock={prod.minimumStock} />
+                    <StockBadge stock={displayStock} minimumStock={prod.minimumStock} />
                   </div>
+                  {prod.hasVariants && prod.variants && prod.variants.length > 0 && (
+                    <p className="mt-0.5 text-[10px] text-gray-400">
+                      {prod.variants.length} variante{prod.variants.length !== 1 ? 's' : ''}
+                    </p>
+                  )}
                 </td>
                 <td className="px-4 py-3.5">
                   <ProductStatusBadge status={prod.status} />

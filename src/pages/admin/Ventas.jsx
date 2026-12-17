@@ -9,13 +9,24 @@ import { getCategories } from "../../services/categoryService";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { calculateDiscount } from "../../utils/calculateDiscount";
 import { getThumbImage } from "../../lib/cloudinary";
+import { hasAvailableStock, formatVariantName } from "../../utils/variantUtils";
 import PageContainer from "../../components/layout/PageContainer";
+import VariantSelectorModal from "../../components/pos/VariantSelectorModal";
 
 function ProductCard({ product, cart, onAddToCart }) {
-  const isOut = product.stock <= 0;
+  // Verificar stock: si tiene variantes, verificar que al menos una tenga stock
+  const isOut = product.hasVariants 
+    ? !hasAvailableStock(product.variants) 
+    : product.stock <= 0;
+    
   const threshold = product.minimumStock || 5;
   const isLow = product.stock > 0 && product.stock <= threshold;
-  const inCart = cart.find((i) => i.productId === product.id);
+  
+  // Para productos con variantes, buscar en cart por productId + variantId
+  const inCart = product.hasVariants
+    ? cart.some(i => i.productId === product.id)
+    : cart.find(i => i.productId === product.id);
+    
   const imageUrl = product.images?.[0] ? getThumbImage(product.images[0], 64) : null;
 
   return (
@@ -35,7 +46,7 @@ function ProductCard({ product, cart, onAddToCart }) {
           <Check className="h-3 w-3 text-white sm:h-3.5 sm:w-3.5" />
         </span>
       )}
-      {inCart && (
+      {inCart && !product.hasVariants && (
         <span className="absolute -right-2 bottom-2 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white sm:hidden">
           {inCart.quantity}
         </span>
@@ -57,22 +68,29 @@ function ProductCard({ product, cart, onAddToCart }) {
           {formatCurrency(product.salePrice)}
         </p>
         <div className="mt-0.5 flex flex-wrap items-center gap-1.5 sm:justify-center">
-          {isOut ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-medium text-red-600">
-              <X className="h-3 w-3" />
-              Sin stock
-            </span>
-          ) : isLow ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-600">
-              <AlertTriangle className="h-3 w-3" />
-              Stock: {product.stock}
+          {product.hasVariants ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-600">
+              <Tag className="h-3 w-3" />
+              {product.variants?.length || 0} variantes
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-500">
-              Stock: {product.stock}
-            </span>
+            isOut ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-medium text-red-600">
+                <X className="h-3 w-3" />
+                Sin stock
+              </span>
+            ) : isLow ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-600">
+                <AlertTriangle className="h-3 w-3" />
+                Stock: {product.stock}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-500">
+                Stock: {product.stock}
+              </span>
+            )
           )}
-          {inCart && !isOut && (
+          {inCart && !isOut && !product.hasVariants && (
             <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
               {inCart.quantity} en carrito
             </span>
@@ -148,14 +166,17 @@ function CartPanel({
           ) : (
             <ul className="divide-y divide-gray-100">
               {cart.map((item) => (
-                <li key={item.productId} className="flex items-center gap-1.5 px-3 py-2 sm:gap-2 sm:px-5 sm:py-3">
+                <li key={`${item.productId}-${item.variantId || 'no-variant'}`} className="flex items-center gap-1.5 px-3 py-2 sm:gap-2 sm:px-5 sm:py-3">
                   <div className="flex-1 min-w-0">
                     <p className="truncate text-sm font-medium text-gray-800">{item.name}</p>
+                    {item.variantName && (
+                      <p className="text-xs text-primary font-medium">{item.variantName}</p>
+                    )}
                     <p className="text-xs text-gray-400">{formatCurrency(item.unitPrice)} c/u</p>
                   </div>
                   <div className="flex items-center gap-0.5 sm:gap-1">
                     <button
-                      onClick={() => onUpdateQuantity(item.productId, -1)}
+                      onClick={() => onUpdateQuantity(item.productId, -1, item.variantId)}
                       className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 sm:h-8 sm:w-8"
                     >
                       <Minus className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
@@ -164,7 +185,7 @@ function CartPanel({
                       {item.quantity}
                     </span>
                     <button
-                      onClick={() => onUpdateQuantity(item.productId, 1)}
+                      onClick={() => onUpdateQuantity(item.productId, 1, item.variantId)}
                       disabled={item.quantity >= item.maxStock}
                       className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:w-8"
                     >
@@ -177,7 +198,7 @@ function CartPanel({
                     </p>
                   </div>
                   <button
-                    onClick={() => onRemoveFromCart(item.productId)}
+                    onClick={() => onRemoveFromCart(item.productId, item.variantId)}
                     className="flex h-7 w-7 items-center justify-center rounded-lg text-gray-300 transition-colors hover:bg-red-50 hover:text-red-500 sm:h-8 sm:w-8"
                   >
                     <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -330,6 +351,7 @@ export default function Ventas() {
   const [submitting, setSubmitting] = useState(false);
   const [categories, setCategories] = useState([]);
   const [activeCategory, setActiveCategory] = useState("all");
+  const [variantModalProduct, setVariantModalProduct] = useState(null);
 
   useEffect(() => {
     searchRef.current?.focus();
@@ -382,11 +404,18 @@ export default function Ventas() {
   }, [products, search, activeCategory]);
 
   function addToCart(product) {
+    // Si el producto tiene variantes, abrir modal de selección
+    if (product.hasVariants && product.variants && product.variants.length > 0) {
+      setVariantModalProduct(product);
+      return;
+    }
+
+    // Producto sin variantes: agregar directamente
     setCart((prev) => {
-      const existing = prev.find((item) => item.productId === product.id);
+      const existing = prev.find((item) => item.productId === product.id && !item.variantId);
       if (existing) {
         return prev.map((item) =>
-          item.productId === product.id
+          item.productId === product.id && !item.variantId
             ? { ...item, quantity: item.quantity + 1 }
             : item
         );
@@ -400,16 +429,58 @@ export default function Ventas() {
           unitPrice: product.salePrice,
           quantity: 1,
           maxStock: product.stock,
+          variantId: null,
+          variantName: null,
         },
       ];
     });
   }
 
-  function updateQuantity(productId, delta) {
+  function addVariantToCart(variant) {
+    const product = variantModalProduct;
+    if (!product || !variant) return;
+
+    setCart((prev) => {
+      const existing = prev.find(
+        (item) => item.productId === product.id && item.variantId === variant.id
+      );
+      
+      if (existing) {
+        // Ya existe esa variante en el carrito, incrementar
+        return prev.map((item) =>
+          item.productId === product.id && item.variantId === variant.id
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
+        );
+      }
+      
+      // Agregar nueva variante al carrito
+      return [
+        ...prev,
+        {
+          productId: product.id,
+          name: product.name,
+          sku: variant.sku || product.sku || "",
+          unitPrice: product.salePrice,
+          quantity: 1,
+          maxStock: variant.stock,
+          variantId: variant.id,
+          variantName: `${variant.size} - ${variant.color}`,
+        },
+      ];
+    });
+    
+    setVariantModalProduct(null);
+  }
+
+  function updateQuantity(productId, delta, variantId = null) {
     setCart((prev) =>
       prev
         .map((item) => {
+          // Comparar productId y variantId
           if (item.productId !== productId) return item;
+          if (item.variantId !== variantId) return item;
+          
           const next = item.quantity + delta;
           if (next <= 0) return null;
           if (next > item.maxStock) {
@@ -422,8 +493,14 @@ export default function Ventas() {
     );
   }
 
-  function removeFromCart(productId) {
-    setCart((prev) => prev.filter((item) => item.productId !== productId));
+  function removeFromCart(productId, variantId = null) {
+    setCart((prev) => 
+      prev.filter((item) => {
+        if (item.productId !== productId) return true;
+        if (item.variantId !== variantId) return false;
+        return false;
+      })
+    );
   }
 
   function clearCart() {
@@ -457,9 +534,15 @@ export default function Ventas() {
     setSubmitting(true);
     try {
       await orderService.createOrder({
-        items: cart.map(({ productId, name, sku, unitPrice, quantity }) => ({
-          productId, name, sku, unitPrice, quantity,
+        items: cart.map(({ productId, name, sku, unitPrice, quantity, variantId, variantName }) => ({
+          productId, 
+          name, 
+          sku, 
+          unitPrice, 
+          quantity,
           subtotal: unitPrice * quantity,
+          variantId: variantId || null,
+          variantName: variantName || null,
         })),
         subtotal,
         discountType: discountType === "none" ? null : discountType,
@@ -673,6 +756,15 @@ export default function Ventas() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* ── Modal de selección de variantes ── */}
+      {variantModalProduct && (
+        <VariantSelectorModal
+          product={variantModalProduct}
+          onSelect={addVariantToCart}
+          onClose={() => setVariantModalProduct(null)}
+        />
       )}
 
       <style>{`

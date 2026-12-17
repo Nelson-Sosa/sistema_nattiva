@@ -9,10 +9,12 @@ import {
   validateSku,
   validateAttributes,
 } from "../../utils/productValidation";
+import { validateVariants, calculateTotalStock } from "../../utils/variantUtils";
 import { getCategories } from "../../services/categoryService";
 import { generateSku } from "../../services/productService";
 import ProductGallery from "./ProductGallery";
 import ProductAttributes from "./ProductAttributes";
+import VariantManager from "./VariantManager";
 
 function buildInitial(initialData) {
   if (!initialData) {
@@ -23,8 +25,10 @@ function buildInitial(initialData) {
       sku: "",
       purchasePrice: "",
       salePrice: "",
+      hasVariants: false,
       stock: "0",
       minimumStock: "0",
+      variants: [],
       status: "active",
       images: [],
       attributes: [],
@@ -37,8 +41,10 @@ function buildInitial(initialData) {
     sku: initialData.sku || "",
     purchasePrice: initialData.purchasePrice?.toString() || "",
     salePrice: initialData.salePrice?.toString() || "",
+    hasVariants: initialData.hasVariants || false,
     stock: initialData.stock?.toString() || "0",
     minimumStock: initialData.minimumStock?.toString() || "0",
+    variants: initialData.variants || [],
     status: initialData.status || "active",
     images: initialData.images || [],
     attributes: initialData.attributes || [],
@@ -127,13 +133,35 @@ export default function ProductForm({ initialData, categories, onSubmit, onCance
     });
   }
 
+  function handleVariantsChange(variants) {
+    setForm((prev) => ({ ...prev, variants }));
+    setErrors((prev) => {
+      const { variants: varErr, ...rest } = prev;
+      return rest;
+    });
+  }
+
+  function handleToggleVariants(enabled) {
+    setForm((prev) => ({ 
+      ...prev, 
+      hasVariants: enabled,
+      // Si desactiva variantes, limpiar el array
+      variants: enabled ? prev.variants : []
+    }));
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
 
     const fieldsToValidate = [
-      "name", "description", "purchasePrice", "salePrice",
-      "stock", "minimumStock", "sku",
+      "name", "description", "purchasePrice", "salePrice", "sku",
     ];
+    
+    // Solo validar stock si NO tiene variantes
+    if (!form.hasVariants) {
+      fieldsToValidate.push("stock", "minimumStock");
+    }
+
     const newErrors = {};
     for (const f of fieldsToValidate) {
       const err = validateFieldInternal(f, form[f]);
@@ -144,6 +172,12 @@ export default function ProductForm({ initialData, categories, onSubmit, onCance
     const attrErrors = validateAttributes(form.attributes);
     if (attrErrors) newErrors.attributes = attrErrors;
 
+    // Validar variantes si están habilitadas
+    if (form.hasVariants) {
+      const variantError = validateVariants(form.variants);
+      if (variantError) newErrors.variants = variantError;
+    }
+
     setErrors(newErrors);
     setTouched(Object.fromEntries(fieldsToValidate.map((f) => [f, true])));
 
@@ -153,16 +187,27 @@ export default function ProductForm({ initialData, categories, onSubmit, onCance
       setUploadingImages(true);
     }
 
-    onSubmit({
+    // Preparar datos para guardar
+    const dataToSave = {
       ...form,
       name: sanitizeText(form.name),
       description: sanitizeText(form.description),
       sku: form.sku ? sanitizeText(form.sku) : "",
       purchasePrice: Number(form.purchasePrice),
       salePrice: Number(form.salePrice),
-      stock: Number(form.stock) || 0,
-      minimumStock: Number(form.minimumStock) || 0,
-    });
+    };
+
+    // Si tiene variantes, calcular stock total y NO enviar stock/minimumStock individuales
+    if (form.hasVariants) {
+      dataToSave.stock = calculateTotalStock(form.variants);
+      dataToSave.minimumStock = 0; // No aplica para productos con variantes
+    } else {
+      dataToSave.stock = Number(form.stock) || 0;
+      dataToSave.minimumStock = Number(form.minimumStock) || 0;
+      dataToSave.variants = []; // Asegurar que no tenga variantes
+    }
+
+    onSubmit(dataToSave);
   }
 
   function validateFieldInternal(field, value) {
@@ -364,56 +409,110 @@ export default function ProductForm({ initialData, categories, onSubmit, onCance
         </div>
       </div>
 
+      {/* VARIANTES (TALLES Y COLORES) */}
+      <div>
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-gray-500">
+              Variantes (Talles y Colores)
+            </h3>
+            <p className="mt-1 text-xs text-gray-400">
+              Para ropería: define los talles y colores disponibles con stock individual
+            </p>
+          </div>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={form.hasVariants}
+              onChange={(e) => handleToggleVariants(e.target.checked)}
+              className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-2 focus:ring-primary/20"
+            />
+            <span className="text-sm font-medium text-gray-700">
+              Usar variantes
+            </span>
+          </label>
+        </div>
+
+        {form.hasVariants && (
+          <div className="mt-4">
+            <VariantManager
+              variants={form.variants}
+              onChange={handleVariantsChange}
+              errors={errors.variants}
+              baseSku={form.sku}
+              productName={form.name}
+            />
+          </div>
+        )}
+
+        {!form.hasVariants && (
+          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
+            <p className="text-xs text-amber-700">
+              ⚠️ <strong>Nota para ropería:</strong> Activá "Usar variantes" para manejar talles y colores con stock independiente. 
+              Sin variantes, solo tendrás un stock general sin diferenciar talle ni color.
+            </p>
+          </div>
+        )}
+      </div>
+
       {/* INVENTARIO MVP */}
       <div>
         <h3 className="text-sm font-semibold uppercase tracking-wider text-gray-500">
-          Inventario
+          Inventario {form.hasVariants && <span className="text-xs font-normal text-gray-400">(Calculado automáticamente desde variantes)</span>}
         </h3>
         <p className="mt-1 text-xs text-gray-400">
-          Define el stock inicial y el mínimo para alertas de inventario.
+          {form.hasVariants 
+            ? "El stock total se calcula sumando todas las variantes" 
+            : "Define el stock inicial y el mínimo para alertas de inventario."}
         </p>
         <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div>
             <label htmlFor="prod-stock" className="block text-sm font-medium text-gray-700">
-              Stock inicial <span className="text-danger">*</span>
+              Stock {form.hasVariants ? "total" : "inicial"} <span className="text-danger">*</span>
             </label>
             <input
               id="prod-stock"
               type="number"
               min="0"
               step="1"
-              value={form.stock}
+              value={form.hasVariants ? calculateTotalStock(form.variants) : form.stock}
               onChange={(e) => handleChange("stock", e.target.value)}
               onBlur={() => handleBlur("stock")}
+              disabled={form.hasVariants}
               className={`mt-1 block w-full rounded-lg border px-4 py-2.5 text-sm text-gray-800 transition-colors focus:outline-none focus:ring-2 ${
-                errors.stock
+                form.hasVariants 
+                  ? "bg-gray-50 cursor-not-allowed" 
+                  : errors.stock
                   ? "border-red-300 focus:border-red-400 focus:ring-red/20"
                   : "border-gray-200 focus:border-primary focus:ring-primary/20"
               }`}
               placeholder="0"
             />
-            {errors.stock && <p className="mt-1 text-xs text-red-500">{errors.stock}</p>}
+            {errors.stock && !form.hasVariants && <p className="mt-1 text-xs text-red-500">{errors.stock}</p>}
           </div>
           <div>
             <label htmlFor="prod-minstock" className="block text-sm font-medium text-gray-700">
-              Stock mínimo <span className="text-danger">*</span>
+              Stock mínimo {form.hasVariants && <span className="text-xs text-gray-400">(No aplica)</span>}
             </label>
             <input
               id="prod-minstock"
               type="number"
               min="0"
               step="1"
-              value={form.minimumStock}
+              value={form.hasVariants ? "0" : form.minimumStock}
               onChange={(e) => handleChange("minimumStock", e.target.value)}
               onBlur={() => handleBlur("minimumStock")}
+              disabled={form.hasVariants}
               className={`mt-1 block w-full rounded-lg border px-4 py-2.5 text-sm text-gray-800 transition-colors focus:outline-none focus:ring-2 ${
-                errors.minimumStock
+                form.hasVariants 
+                  ? "bg-gray-50 cursor-not-allowed" 
+                  : errors.minimumStock
                   ? "border-red-300 focus:border-red-400 focus:ring-red/20"
                   : "border-gray-200 focus:border-primary focus:ring-primary/20"
               }`}
               placeholder="0"
             />
-            {errors.minimumStock && <p className="mt-1 text-xs text-red-500">{errors.minimumStock}</p>}
+            {errors.minimumStock && !form.hasVariants && <p className="mt-1 text-xs text-red-500">{errors.minimumStock}</p>}
           </div>
         </div>
       </div>

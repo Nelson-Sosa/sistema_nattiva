@@ -53,24 +53,77 @@ export async function createOrder({ items, subtotal, discountType, discountValue
       if (!snap.exists()) {
         throw new Error(`PRODUCT_NOT_FOUND:${item.productId}`);
       }
-      const currentStock = snap.data().stock ?? 0;
-      if (currentStock < item.quantity) {
-        throw new Error(`INSUFFICIENT_STOCK:${item.productId}:${snap.data().name}`);
+      
+      const productData = snap.data();
+      
+      // Si el producto tiene variantes, verificar stock de la variante específica
+      if (productData.hasVariants && productData.variants && item.variantId) {
+        const variant = productData.variants.find(v => v.id === item.variantId);
+        if (!variant) {
+          throw new Error(`VARIANT_NOT_FOUND:${item.productId}`);
+        }
+        if (variant.stock < item.quantity) {
+          throw new Error(`INSUFFICIENT_STOCK:${item.productId}:${productData.name} (${variant.size} - ${variant.color})`);
+        }
+      } else {
+        // Producto sin variantes: verificar stock general
+        const currentStock = productData.stock ?? 0;
+        if (currentStock < item.quantity) {
+          throw new Error(`INSUFFICIENT_STOCK:${item.productId}:${productData.name}`);
+        }
       }
     }
 
     // ── Writes ───────────────────────────────────────────────────────────
-    // Shared utility — same logic used by pedidoService delivery flow
-    applyStockDecrement(transaction, productRefs, productSnaps, items, userId);
+    // Decrementar stock (con soporte para variantes)
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const snap = productSnaps[i];
+      const productData = snap.data();
+      const ref = productRefs[i];
+      
+      if (productData.hasVariants && productData.variants && item.variantId) {
+        // Decrementar stock de la variante específica
+        const variants = productData.variants || [];
+        const variantIndex = variants.findIndex(v => v.id === item.variantId);
+        
+        if (variantIndex !== -1) {
+          const updatedVariants = [...variants];
+          updatedVariants[variantIndex] = {
+            ...updatedVariants[variantIndex],
+            stock: updatedVariants[variantIndex].stock - item.quantity
+          };
+          
+          const totalStock = updatedVariants.reduce((sum, v) => sum + v.stock, 0);
+          
+          transaction.update(ref, {
+            variants: updatedVariants,
+            stock: totalStock,
+            updatedAt: serverTimestamp(),
+            updatedBy: userId,
+          });
+        }
+      } else {
+        // Decrementar stock general
+        const currentStock = snap.data().stock ?? 0;
+        transaction.update(ref, {
+          stock: currentStock - item.quantity,
+          updatedAt: serverTimestamp(),
+          updatedBy: userId,
+        });
+      }
+    }
 
     const orderData = {
-      items: items.map(({ productId, name, sku, quantity, unitPrice, subtotal }) => ({
+      items: items.map(({ productId, name, sku, quantity, unitPrice, subtotal, variantId, variantName }) => ({
         productId,
         name,
         sku: sku || "",
         quantity,
         unitPrice,
         subtotal,
+        variantId: variantId || null,
+        variantName: variantName || null,
       })),
       subtotal,
       discountType: discountType || null,

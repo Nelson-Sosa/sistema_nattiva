@@ -82,6 +82,8 @@ export async function createProduct(data, userId) {
     ...sanitized,
     images: data.images || [],
     attributes: data.attributes || [],
+    hasVariants: data.hasVariants || false,
+    variants: data.variants || [],
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
     createdBy: userId,
@@ -108,6 +110,8 @@ export async function updateProduct(id, data, userId) {
     ...sanitized,
     images: data.images || [],
     attributes: data.attributes || [],
+    hasVariants: data.hasVariants || false,
+    variants: data.variants || [],
     updatedAt: serverTimestamp(),
     updatedBy: userId,
   });
@@ -187,14 +191,24 @@ export async function deleteProduct(id) {
   await deleteDoc(doc(db, COLLECTION, id));
 }
 
-export async function checkStockAvailability(productId, quantity) {
+export async function checkStockAvailability(productId, quantity, variantId = null) {
   const product = await getProductById(productId);
   if (!product) throw new Error("PRODUCT_NOT_FOUND");
+  
+  // Si el producto tiene variantes, verificar stock de la variante específica
+  if (product.hasVariants && product.variants && variantId) {
+    const variant = product.variants.find(v => v.id === variantId);
+    if (!variant) throw new Error("VARIANT_NOT_FOUND");
+    if (variant.stock < quantity) throw new Error("INSUFFICIENT_STOCK");
+    return true;
+  }
+  
+  // Producto sin variantes: verificar stock general
   if (product.stock < quantity) throw new Error("INSUFFICIENT_STOCK");
   return true;
 }
 
-export async function decrementStock(productId, quantity, userId) {
+export async function decrementStock(productId, quantity, userId, variantId = null) {
   if (quantity <= 0) throw new Error("INVALID_QUANTITY");
 
   const productRef = doc(db, COLLECTION, productId);
@@ -203,14 +217,45 @@ export async function decrementStock(productId, quantity, userId) {
     const snap = await transaction.get(productRef);
     if (!snap.exists()) throw new Error("PRODUCT_NOT_FOUND");
 
-    const currentStock = snap.data().stock ?? 0;
-    if (currentStock < quantity) throw new Error("INSUFFICIENT_STOCK");
+    const productData = snap.data();
+    
+    // Si tiene variantes, decrementar stock de la variante específica
+    if (productData.hasVariants && productData.variants && variantId) {
+      const variants = productData.variants || [];
+      const variantIndex = variants.findIndex(v => v.id === variantId);
+      
+      if (variantIndex === -1) throw new Error("VARIANT_NOT_FOUND");
+      
+      const variant = variants[variantIndex];
+      if (variant.stock < quantity) throw new Error("INSUFFICIENT_STOCK");
+      
+      // Actualizar stock de la variante
+      const updatedVariants = [...variants];
+      updatedVariants[variantIndex] = {
+        ...variant,
+        stock: variant.stock - quantity
+      };
+      
+      // Calcular nuevo stock total
+      const totalStock = updatedVariants.reduce((sum, v) => sum + v.stock, 0);
+      
+      transaction.update(productRef, {
+        variants: updatedVariants,
+        stock: totalStock,
+        updatedAt: serverTimestamp(),
+        updatedBy: userId,
+      });
+    } else {
+      // Producto sin variantes: decrementar stock general
+      const currentStock = productData.stock ?? 0;
+      if (currentStock < quantity) throw new Error("INSUFFICIENT_STOCK");
 
-    transaction.update(productRef, {
-      stock: currentStock - quantity,
-      updatedAt: serverTimestamp(),
-      updatedBy: userId,
-    });
+      transaction.update(productRef, {
+        stock: currentStock - quantity,
+        updatedAt: serverTimestamp(),
+        updatedBy: userId,
+      });
+    }
   });
 }
 
