@@ -13,6 +13,7 @@ import {
   FileText,
   Clock,
   BarChart3,
+  Shirt,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
@@ -78,8 +79,38 @@ export default function ProductDetail() {
   const images = Array.isArray(product.images) ? product.images : [];
   const mainImageUrl = images.length > 0 ? getDetailImage(images[selectedImage]) : null;
   const isActive = product.status === "active";
-  const isLowStock = product.stock <= product.minimumStock && product.stock > 0;
-  const isOutOfStock = product.stock <= 0;
+  const hasVariants = product.hasVariants && product.variants && product.variants.length > 0;
+  
+  // Calcular stock total de variantes
+  const totalStock = hasVariants 
+    ? product.variants.reduce((sum, v) => sum + (v.stock || 0), 0)
+    : product.stock;
+    
+  const isLowStock = totalStock <= product.minimumStock && totalStock > 0;
+  const isOutOfStock = totalStock <= 0;
+
+  const COLORS_HEX = {
+    "Negro": "#000000",
+    "Blanco": "#FFFFFF",
+    "Gris": "#6B7280",
+    "Rojo": "#EF4444",
+    "Azul": "#3B82F6",
+    "Verde": "#10B981",
+    "Amarillo": "#F59E0B",
+    "Rosa": "#EC4899",
+    "Naranja": "#F97316",
+    "Morado": "#8B5CF6",
+    "Beige": "#D4A574",
+    "Marrón": "#92400E",
+    "Azul Marino": "#1E3A8A",
+    "Celeste": "#7DD3FC",
+    "Verde Militar": "#4D7C0F",
+    "Bordó": "#7F1D1D",
+    "Fucsia": "#C026D3",
+    "Violeta": "#7C3AED",
+    "Turquesa": "#06B6D4",
+    "Coral": "#FB7185",
+  };
 
   function formatDate(ts) {
     if (!ts) return "—";
@@ -271,7 +302,9 @@ export default function ProductDetail() {
               </h3>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
-                  <p className="text-xs text-gray-400">Stock actual</p>
+                  <p className="text-xs text-gray-400">
+                    {hasVariants ? "Stock total (todas las variantes)" : "Stock actual"}
+                  </p>
                   <div className="mt-0.5 flex items-center gap-2">
                     <span
                       className={`text-lg font-bold ${
@@ -282,52 +315,102 @@ export default function ProductDetail() {
                           : "text-gray-800"
                       }`}
                     >
-                      {product.stock}
+                      {totalStock}
                     </span>
-                    <StockBadge stock={product.stock} minimumStock={product.minimumStock} />
+                    <StockBadge stock={totalStock} minimumStock={product.minimumStock} />
                   </div>
+                  {hasVariants && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      {product.variants.length} {product.variants.length === 1 ? 'variante' : 'variantes'}
+                    </p>
+                  )}
                 </div>
-                <div>
-                  <p className="text-xs text-gray-400">Stock mínimo</p>
-                  <p className="mt-0.5 font-medium text-gray-800">
-                    {product.minimumStock}
-                  </p>
-                </div>
+                {!hasVariants && (
+                  <div>
+                    <p className="text-xs text-gray-400">Stock mínimo</p>
+                    <p className="mt-0.5 font-medium text-gray-800">
+                      {product.minimumStock}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           </div>
         </div>
 
-        {/* Atributos */}
-        {product.attributes?.length > 0 && (
+        {/* Variantes */}
+        {hasVariants && (
           <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-border">
             <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-gray-500">
-              <Package className="h-4 w-4" />
-              Atributos
+              <Shirt className="h-4 w-4" />
+              Variantes ({product.variants.length})
             </h3>
-            <div className="mt-4 flex flex-wrap gap-6">
-              {product.attributes.map((attr, i) => (
-                <div key={i}>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    {attr.name}
-                  </p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {(attr.values || [])
-                      .filter((v) => v?.trim())
-                      .map((val, j) => (
-                        <span
-                          key={j}
-                          className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700"
-                        >
-                          {val}
-                        </span>
-                      ))}
-                  </div>
-                </div>
-              ))}
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
+                      Talle
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
+                      Color
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
+                      SKU
+                    </th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-gray-600">
+                      Stock
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {product.variants.map((variant, index) => {
+                    const colorHex = variant.colorHex || COLORS_HEX[variant.color] || "#6B7280";
+                    const variantLowStock = variant.stock <= 5 && variant.stock > 0;
+                    const variantOutOfStock = variant.stock <= 0;
+                    
+                    return (
+                      <tr key={variant.id || index} className="hover:bg-gray-50">
+                        <td className="px-4 py-3">
+                          <span className="font-semibold text-gray-800">{variant.size}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="h-5 w-5 rounded-full border-2 border-gray-300"
+                              style={{ backgroundColor: colorHex }}
+                            />
+                            <span className="text-gray-700">{variant.color}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="font-mono text-xs text-gray-600">
+                            {variant.sku || "—"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                            variantOutOfStock
+                              ? "bg-red-100 text-red-700"
+                              : variantLowStock
+                              ? "bg-amber-100 text-amber-700"
+                              : variant.stock > 10
+                              ? "bg-green-100 text-green-700"
+                              : "bg-blue-100 text-blue-700"
+                          }`}>
+                            {variant.stock} unid.
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
+
+        {/* Atributos (eliminados - ya no se usan) */}
 
         {/* Descripción */}
         {product.description && (
