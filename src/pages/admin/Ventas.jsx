@@ -436,7 +436,7 @@ export default function Ventas() {
     });
   }
 
-  function addVariantToCart(variant) {
+  function addVariantToCart(variant, quantity = 1) {
     const product = variantModalProduct;
     if (!product || !variant) return;
 
@@ -446,12 +446,18 @@ export default function Ventas() {
       );
       
       if (existing) {
-        // Ya existe esa variante en el carrito, incrementar
-        return prev.map((item) =>
-          item.productId === product.id && item.variantId === variant.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        );
+        // Ya existe esa variante en el carrito, sumar cantidad
+        return prev.map((item) => {
+          if (item.productId === product.id && item.variantId === variant.id) {
+            const newQuantity = item.quantity + quantity;
+            if (newQuantity > item.maxStock) {
+              toast.error(`Stock disponible para ${variant.size}-${variant.color}: ${item.maxStock}`);
+              return item;
+            }
+            return { ...item, quantity: newQuantity };
+          }
+          return item;
+        });
       }
       
       // Agregar nueva variante al carrito
@@ -462,15 +468,13 @@ export default function Ventas() {
           name: product.name,
           sku: variant.sku || product.sku || "",
           unitPrice: product.salePrice,
-          quantity: 1,
+          quantity: quantity,
           maxStock: variant.stock,
           variantId: variant.id,
           variantName: `${variant.size} - ${variant.color}`,
         },
       ];
     });
-    
-    setVariantModalProduct(null);
   }
 
   function updateQuantity(productId, delta, variantId = null) {
