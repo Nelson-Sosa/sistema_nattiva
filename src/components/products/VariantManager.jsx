@@ -28,8 +28,7 @@ export default function VariantManager({
   const [newVariant, setNewVariant] = useState({
     size: "",
     color: "",
-    stock: "0",
-    barcode: ""
+    stock: "0"
   });
 
   function handleAddVariant() {
@@ -55,7 +54,6 @@ export default function VariantManager({
       size: newVariant.size,
       color: newVariant.color,
       stock: Number(newVariant.stock) || 0,
-      barcode: newVariant.barcode.trim(),
       sku
     };
 
@@ -65,8 +63,7 @@ export default function VariantManager({
     setNewVariant({
       size: "",
       color: "",
-      stock: "0",
-      barcode: ""
+      stock: "0"
     });
   }
 
@@ -104,7 +101,6 @@ export default function VariantManager({
             size,
             color,
             stock: Number(newVariant.stock) || 0,
-            barcode: "",
             sku
           });
         }
@@ -122,8 +118,7 @@ export default function VariantManager({
     setNewVariant({
       size: "",
       color: "",
-      stock: "0",
-      barcode: ""
+      stock: "0"
     });
   }
 
@@ -153,7 +148,7 @@ export default function VariantManager({
           Agregar Variante
         </p>
         
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {/* Talle */}
           <div>
             <label className="mb-1.5 block text-xs font-medium text-gray-700">
@@ -205,20 +200,6 @@ export default function VariantManager({
               placeholder="0"
             />
           </div>
-
-          {/* Código de barras (opcional) */}
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-gray-700">
-              Código barras
-            </label>
-            <input
-              type="text"
-              value={newVariant.barcode}
-              onChange={(e) => setNewVariant(prev => ({ ...prev, barcode: e.target.value }))}
-              className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              placeholder="Opcional"
-            />
-          </div>
         </div>
 
         <div className="mt-3 flex gap-2">
@@ -258,7 +239,6 @@ export default function VariantManager({
                   <th className="px-4 py-3 text-left">Color</th>
                   <th className="px-4 py-3 text-left">SKU</th>
                   <th className="px-4 py-3 text-left">Stock</th>
-                  <th className="px-4 py-3 text-left">Código barras</th>
                   <th className="px-4 py-3 text-center w-20">Acciones</th>
                 </tr>
               </thead>
@@ -292,15 +272,6 @@ export default function VariantManager({
                           value={variant.stock}
                           onChange={(e) => handleUpdateVariant(variant.id, 'stock', e.target.value)}
                           className="w-20 rounded border border-gray-300 px-2 py-1 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/20"
-                        />
-                      </td>
-                      <td className="px-4 py-3">
-                        <input
-                          type="text"
-                          value={variant.barcode || ""}
-                          onChange={(e) => handleUpdateVariant(variant.id, 'barcode', e.target.value)}
-                          className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/20"
-                          placeholder="Opcional"
                         />
                       </td>
                       <td className="px-4 py-3 text-center">
