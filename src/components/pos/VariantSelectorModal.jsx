@@ -1,31 +1,8 @@
 import { useState } from "react";
-import { X, Package, Check, Plus, Minus, ShoppingCart } from "lucide-react";
+import { X, Package, Plus, Minus, ShoppingCart } from "lucide-react";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { getVariantsWithStock, formatVariantName } from "../../utils/variantUtils";
 import toast from "react-hot-toast";
-
-const COLORS_HEX = {
-  "Negro": "#000000",
-  "Blanco": "#FFFFFF",
-  "Gris": "#6B7280",
-  "Rojo": "#EF4444",
-  "Azul": "#3B82F6",
-  "Verde": "#10B981",
-  "Amarillo": "#F59E0B",
-  "Rosa": "#EC4899",
-  "Naranja": "#F97316",
-  "Morado": "#8B5CF6",
-  "Beige": "#D4A574",
-  "Marrón": "#92400E",
-  "Azul Marino": "#1E3A8A",
-  "Celeste": "#7DD3FC",
-  "Verde Militar": "#4D7C0F",
-  "Bordó": "#7F1D1D",
-  "Fucsia": "#C026D3",
-  "Violeta": "#7C3AED",
-  "Turquesa": "#06B6D4",
-  "Coral": "#FB7185",
-};
 
 export default function VariantSelectorModal({ product, onSelect, onClose }) {
   // Estado: { variantId: quantity }
@@ -149,7 +126,6 @@ export default function VariantSelectorModal({ product, onSelect, onClose }) {
                 {availableVariants.map((variant) => {
                   const quantity = selectedVariants[variant.id] || 0;
                   const isSelected = quantity > 0;
-                  const colorHex = variant.colorHex || COLORS_HEX[variant.color] || "#6B7280";
                   
                   return (
                     <tr
@@ -164,13 +140,7 @@ export default function VariantSelectorModal({ product, onSelect, onClose }) {
                         <span className="font-semibold text-gray-800">{variant.size}</span>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="h-5 w-5 rounded-full border-2 border-gray-300"
-                            style={{ backgroundColor: colorHex }}
-                          />
-                          <span className="text-gray-700">{variant.color}</span>
-                        </div>
+                        <span className="text-gray-700">{variant.color}</span>
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
