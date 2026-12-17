@@ -6,8 +6,6 @@ import {
   EyeOff,
   Eye,
   Trash2,
-  ImageOff,
-  Package,
   Tag,
   Layers,
   FileText,
@@ -23,6 +21,7 @@ import { getDetailImage, getThumbImage } from "../../lib/cloudinary";
 import { formatCurrency } from "../../utils/formatCurrency";
 import ProductStatusBadge from "../../components/products/ProductStatusBadge";
 import StockBadge from "../../components/products/StockBadge";
+import CategoryPlaceholder from "../../components/ui/CategoryPlaceholder";
 import PageContainer from "../../components/layout/PageContainer";
 
 export default function ProductDetail() {
@@ -199,10 +198,12 @@ export default function ProductDetail() {
                     className="max-h-full max-w-full object-contain"
                   />
                 ) : (
-                  <div className="flex flex-col items-center gap-2 text-gray-300">
-                    <ImageOff className="h-16 w-16" />
-                    <span className="text-sm">Sin imagen</span>
-                  </div>
+                  <CategoryPlaceholder
+                    categoryId={product.categoryId}
+                    categoryName={product.categoryName || categoryMap[product.categoryId]}
+                    size="xl"
+                    showBadge={true}
+                  />
                 )}
               </div>
               {images.length > 1 && (

@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { Search, Plus, Minus, Trash2, ShoppingCart, CreditCard, Banknote, Check, X, Package, ImageOff, Tag, AlertTriangle } from "lucide-react";
+import { Search, Plus, Minus, Trash2, ShoppingCart, CreditCard, Banknote, Check, X, Package, Tag, AlertTriangle } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
 import { useProducts } from "../../hooks/useProducts";
@@ -12,6 +12,7 @@ import { getThumbImage } from "../../lib/cloudinary";
 import { hasAvailableStock, formatVariantName } from "../../utils/variantUtils";
 import PageContainer from "../../components/layout/PageContainer";
 import VariantSelectorModal from "../../components/pos/VariantSelectorModal";
+import CategoryPlaceholder from "../../components/ui/CategoryPlaceholder";
 
 function ProductCard({ product, cart, onAddToCart }) {
   // Verificar stock: si tiene variantes, verificar que al menos una tenga stock
@@ -52,12 +53,17 @@ function ProductCard({ product, cart, onAddToCart }) {
         </span>
       )}
       <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-lg sm:h-16 sm:w-16 ${
-        imageUrl ? "" : "bg-gray-100"
+        imageUrl ? "" : ""
       } ${inCart ? "p-1" : ""}`}>
         {imageUrl ? (
           <img src={imageUrl} alt={product.name} className="h-full w-full rounded-lg object-cover" />
         ) : (
-          <Package className="h-6 w-6 text-gray-300 sm:h-7 sm:w-7" />
+          <CategoryPlaceholder
+            categoryId={product.categoryId}
+            categoryName={product.categoryName}
+            size="sm"
+            className="h-full w-full"
+          />
         )}
       </div>
       <div className="min-w-0 flex-1 sm:mt-2">

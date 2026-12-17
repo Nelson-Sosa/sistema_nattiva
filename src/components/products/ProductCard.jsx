@@ -3,11 +3,11 @@ import {
   EyeOff,
   Eye,
   Trash2,
-  ImageOff,
   Search,
 } from "lucide-react";
 import ProductStatusBadge from "./ProductStatusBadge";
 import StockBadge from "./StockBadge";
+import CategoryPlaceholder from "../ui/CategoryPlaceholder";
 import { getThumbImage } from "../../lib/cloudinary";
 import { formatCurrency } from "../../utils/formatCurrency";
 
@@ -29,9 +29,12 @@ export default function ProductCard({ product, onEdit, onToggleStatus, onDelete,
               className="h-full w-full object-cover"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center">
-              <ImageOff className="h-6 w-6 text-gray-300" />
-            </div>
+            <CategoryPlaceholder
+              categoryId={product.categoryId}
+              categoryName={product.categoryName}
+              size="sm"
+              className="h-full w-full"
+            />
           )}
         </div>
 
