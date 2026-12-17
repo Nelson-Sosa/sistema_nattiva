@@ -12,7 +12,6 @@ import { getThumbImage } from "../../lib/cloudinary";
 import { hasAvailableStock, formatVariantName } from "../../utils/variantUtils";
 import PageContainer from "../../components/layout/PageContainer";
 import VariantSelectorModal from "../../components/pos/VariantSelectorModal";
-import QuantitySelectorModal from "../../components/pos/QuantitySelectorModal";
 
 function ProductCard({ product, cart, onAddToCart }) {
   // Verificar stock: si tiene variantes, verificar que al menos una tenga stock
@@ -353,8 +352,6 @@ export default function Ventas() {
   const [categories, setCategories] = useState([]);
   const [activeCategory, setActiveCategory] = useState("all");
   const [variantModalProduct, setVariantModalProduct] = useState(null);
-  const [quantitySelectorProduct, setQuantitySelectorProduct] = useState(null);
-  const [quantitySelectorVariant, setQuantitySelectorVariant] = useState(null);
 
   useEffect(() => {
     searchRef.current?.focus();
@@ -407,76 +404,73 @@ export default function Ventas() {
   }, [products, search, activeCategory]);
 
   function addToCart(product) {
-    // Si el producto tiene variantes, abrir modal de selección de variantes
+    // Si el producto tiene variantes, abrir modal de selección
     if (product.hasVariants && product.variants && product.variants.length > 0) {
       setVariantModalProduct(product);
       return;
     }
 
-    // Producto sin variantes: abrir selector de cantidad
-    setQuantitySelectorProduct(product);
-    setQuantitySelectorVariant(null);
+    // Producto sin variantes: agregar directamente
+    setCart((prev) => {
+      const existing = prev.find((item) => item.productId === product.id && !item.variantId);
+      if (existing) {
+        return prev.map((item) =>
+          item.productId === product.id && !item.variantId
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
+        );
+      }
+      return [
+        ...prev,
+        {
+          productId: product.id,
+          name: product.name,
+          sku: product.sku || "",
+          unitPrice: product.salePrice,
+          quantity: 1,
+          maxStock: product.stock,
+          variantId: null,
+          variantName: null,
+        },
+      ];
+    });
   }
 
   function addVariantToCart(variant) {
     const product = variantModalProduct;
     if (!product || !variant) return;
 
-    // Cerrar modal de variantes y abrir selector de cantidad
-    setVariantModalProduct(null);
-    setQuantitySelectorProduct(product);
-    setQuantitySelectorVariant(variant);
-  }
-
-  function handleQuantityConfirm(quantity) {
-    const product = quantitySelectorProduct;
-    const variant = quantitySelectorVariant;
-    
-    if (!product) return;
-
     setCart((prev) => {
-      const existing = prev.find((item) => 
-        item.productId === product.id && 
-        (variant ? item.variantId === variant.id : !item.variantId)
+      const existing = prev.find(
+        (item) => item.productId === product.id && item.variantId === variant.id
       );
       
       if (existing) {
-        // Ya existe en el carrito, sumar la cantidad
-        return prev.map((item) => {
-          if (item.productId === product.id && 
-              (variant ? item.variantId === variant.id : !item.variantId)) {
-            const newQuantity = item.quantity + quantity;
-            if (newQuantity > item.maxStock) {
-              toast.error(`Stock disponible: ${item.maxStock}`);
-              return item;
-            }
-            return { ...item, quantity: newQuantity };
-          }
-          return item;
-        });
+        // Ya existe esa variante en el carrito, incrementar
+        return prev.map((item) =>
+          item.productId === product.id && item.variantId === variant.id
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
+        );
       }
       
-      // Agregar nuevo item al carrito
+      // Agregar nueva variante al carrito
       return [
         ...prev,
         {
           productId: product.id,
           name: product.name,
-          sku: variant ? (variant.sku || product.sku || "") : (product.sku || ""),
+          sku: variant.sku || product.sku || "",
           unitPrice: product.salePrice,
-          quantity: quantity,
-          maxStock: variant ? variant.stock : product.stock,
-          variantId: variant ? variant.id : null,
-          variantName: variant ? `${variant.size} - ${variant.color}` : null,
+          quantity: 1,
+          maxStock: variant.stock,
+          variantId: variant.id,
+          variantName: `${variant.size} - ${variant.color}`,
         },
       ];
     });
     
-    // Cerrar modal
-    setQuantitySelectorProduct(null);
-    setQuantitySelectorVariant(null);
-    
-    toast.success(`${quantity} ${quantity === 1 ? 'unidad agregada' : 'unidades agregadas'}`);
+    setVariantModalProduct(null);
   }
 
   function updateQuantity(productId, delta, variantId = null) {
@@ -770,19 +764,6 @@ export default function Ventas() {
           product={variantModalProduct}
           onSelect={addVariantToCart}
           onClose={() => setVariantModalProduct(null)}
-        />
-      )}
-
-      {/* ── Modal de selector de cantidad ── */}
-      {quantitySelectorProduct && (
-        <QuantitySelectorModal
-          product={quantitySelectorProduct}
-          variant={quantitySelectorVariant}
-          onConfirm={handleQuantityConfirm}
-          onCancel={() => {
-            setQuantitySelectorProduct(null);
-            setQuantitySelectorVariant(null);
-          }}
         />
       )}
 
