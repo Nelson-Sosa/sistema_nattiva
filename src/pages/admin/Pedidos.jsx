@@ -841,11 +841,8 @@ function CreatePedidoModal({ onClose, onCreated, userId }) {
         <VariantSelectorModal
           product={variantModalProduct}
           onClose={() => setVariantModalProduct(null)}
-          onConfirm={(selectedVariants) => {
-            selectedVariants.forEach(variant => {
-              addVariantToCart(variant, 1);
-            });
-            setVariantModalProduct(null);
+          onSelect={(variant, quantity) => {
+            addVariantToCart(variant, quantity);
           }}
         />
       )}
