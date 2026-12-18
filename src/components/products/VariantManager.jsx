@@ -282,24 +282,13 @@ export default function VariantManager({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 bg-white">
-                {variants.map((variant) => {
-                  // Buscar color en lista o usar el hex guardado
-                  const colorData = COLORS.find(c => c.name.toLowerCase() === variant.color.toLowerCase());
-                  const displayHex = variant.colorHex || colorData?.hex || "#6B7280";
-                  
-                  return (
-                    <tr key={variant.id} className="hover:bg-gray-50">
+                {variants.map((variant) => (
+                  <tr key={variant.id} className="hover:bg-gray-50">
                       <td className="px-4 py-3">
                         <span className="font-medium text-gray-800">{variant.size}</span>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="h-4 w-4 rounded-full border border-gray-300"
-                            style={{ backgroundColor: displayHex }}
-                          />
-                          <span className="text-gray-700">{variant.color}</span>
-                        </div>
+                        <span className="text-gray-700">{variant.color}</span>
                       </td>
                       <td className="px-4 py-3">
                         <span className="font-mono text-xs text-gray-600">{variant.sku}</span>
@@ -325,9 +314,8 @@ export default function VariantManager({
                         </button>
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
+                  ))}
+                </tbody>
             </table>
           </div>
         </div>
