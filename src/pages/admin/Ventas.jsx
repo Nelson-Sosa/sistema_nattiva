@@ -688,7 +688,7 @@ export default function Ventas() {
     } finally {
       setSubmitting(false);
     }
-  }, [cart, subtotal, discountType, discountValue, discount, total, paymentMethod, selectedClientId, clientName, user.uid]);
+  }, [cashSession, cart, subtotal, discountType, discountValue, discount, total, paymentMethod, selectedClientId, clientName, user.uid]);
 
   // ─── Keyboard shortcuts ────────────────────────────────────
   useEffect(() => {

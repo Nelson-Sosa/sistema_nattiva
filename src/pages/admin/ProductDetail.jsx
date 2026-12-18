@@ -12,6 +12,7 @@ import {
   Clock,
   BarChart3,
   Shirt,
+  ImageOff,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";

@@ -112,16 +112,11 @@ export default function GastosOperativos() {
   }, [gastos]);
 
   const totalPages = Math.max(1, Math.ceil(gastos.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
   const paginatedGastos = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_SIZE;
+    const start = (safePage - 1) * PAGE_SIZE;
     return gastos.slice(start, start + PAGE_SIZE);
-  }, [gastos, currentPage]);
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [currentPage, totalPages]);
+  }, [gastos, safePage]);
 
   function openEditModal(gasto) {
     setEditTarget(gasto);
@@ -459,14 +454,14 @@ export default function GastosOperativos() {
             {!loading && gastos.length > PAGE_SIZE && (
               <div className="flex shrink-0 items-center justify-between border-t border-border px-4 py-2.5 sm:px-5">
                 <p className="text-xs text-gray-500">
-                  Página <span className="font-semibold text-gray-700">{currentPage}</span> de{" "}
+                  Página <span className="font-semibold text-gray-700">{safePage}</span> de{" "}
                   <span className="font-semibold text-gray-700">{totalPages}</span>
                 </p>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    disabled={currentPage === 1}
+                    onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
+                    disabled={safePage === 1}
                     className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
@@ -474,8 +469,8 @@ export default function GastosOperativos() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={currentPage === totalPages}
+                    onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
+                    disabled={safePage === totalPages}
                     className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Siguiente
