@@ -255,20 +255,20 @@ function CartPanel({
           )}
       </div>
 
-      {/* Zona de cobro fija abajo */}
+      {/* Zona de cobro fija abajo - COMPACTADA */}
       {cart.length > 0 && (
-        <div className="shrink-0 border-t border-border bg-white px-4 py-4 space-y-3.5 md:px-5">
+        <div className="shrink-0 border-t border-border bg-white px-3 py-2.5 space-y-2">
             
-            {/* Grid responsive para Cliente y Descuento */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Cliente y Descuento en columna única */}
+            <div className="space-y-2">
               
               {/* Selector de Cliente */}
               <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">Cliente</label>
+                <label className="block text-xs font-medium text-gray-500 mb-0.5">Cliente</label>
                 <select
                   value={selectedClientId}
                   onChange={(e) => onClientIdChange(e.target.value)}
-                  className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-800 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  className="w-full rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm text-gray-800 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 >
                   <option value="">Cliente general</option>
                   {clients.map((c) => (
@@ -279,12 +279,12 @@ function CartPanel({
 
               {/* Selector de Descuento */}
               <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">Descuento</label>
+                <label className="block text-xs font-medium text-gray-500 mb-0.5">Descuento</label>
                 <div className="flex gap-2">
                   <select
                     value={discountType}
                     onChange={(e) => onDiscountTypeChange(e.target.value)}
-                    className="w-full sm:w-auto rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-700 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    className="w-28 rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm text-gray-700 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                   >
                     <option value="none">Sin desc.</option>
                     <option value="percentage">%</option>
@@ -297,18 +297,18 @@ function CartPanel({
                         inputMode="decimal"
                         value={discountValue}
                         onChange={(e) => onDiscountValueChange(e.target.value)}
-                        placeholder={discountType === "percentage" ? "Ej: 10" : "Ej: 5000"}
-                        className="w-full rounded-lg border border-gray-200 px-3 py-2.5 pr-8 text-sm text-gray-800 placeholder-gray-400 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                        placeholder={discountType === "percentage" ? "10" : "5000"}
+                        className="w-full rounded-lg border border-gray-200 px-2.5 py-1.5 pr-8 text-sm text-gray-800 placeholder-gray-400 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                       />
-                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">
+                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-400">
                         {discountType === "percentage" ? "%" : "Gs"}
                       </span>
                     </div>
                   )}
                 </div>
                 {discount > 0 && (
-                  <p className="mt-1.5 text-xs text-emerald-600 font-medium">
-                    Descuento: -{formatCurrency(discount)}
+                  <p className="mt-1 text-xs text-emerald-600 font-medium">
+                    -{formatCurrency(discount)}
                   </p>
                 )}
               </div>
@@ -316,7 +316,7 @@ function CartPanel({
 
             {/* Método de pago */}
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">
+              <label className="block text-xs font-medium text-gray-500 mb-0.5">
                 Método de pago
                 <span className="ml-1.5 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-400">
                   F3
@@ -325,52 +325,54 @@ function CartPanel({
               <div className="flex gap-2">
                 <button
                   onClick={() => onPaymentMethodChange("cash")}
-                  className={`flex flex-1 items-center justify-center gap-2 rounded-lg border-2 px-4 py-3 text-sm font-medium transition-all ${
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border-2 px-3 py-1.5 text-sm font-medium transition-all ${
                     paymentMethod === "cash"
                       ? "border-primary bg-primary-light text-primary"
                       : "border-gray-200 text-gray-600 hover:border-gray-300"
                   }`}
                 >
-                  <Banknote className="h-5 w-5" />
+                  <Banknote className="h-4 w-4" />
                   Efectivo
                 </button>
                 <button
                   onClick={() => onPaymentMethodChange("transfer")}
-                  className={`flex flex-1 items-center justify-center gap-2 rounded-lg border-2 px-4 py-3 text-sm font-medium transition-all ${
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border-2 px-3 py-1.5 text-sm font-medium transition-all ${
                     paymentMethod === "transfer"
                       ? "border-primary bg-primary-light text-primary"
                       : "border-gray-200 text-gray-600 hover:border-gray-300"
                   }`}
                 >
-                  <CreditCard className="h-5 w-5" />
-                  Transferencia
+                  <CreditCard className="h-4 w-4" />
+                  Transf.
                 </button>
               </div>
             </div>
 
-            {/* Resumen de totales */}
-            <div className="rounded-lg bg-gray-50 p-3.5 space-y-2">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-500">Subtotal</span>
-                <span className="text-gray-800 font-medium">{formatCurrency(subtotal)}</span>
-              </div>
+            {/* Resumen de totales compacto */}
+            <div className="rounded-lg bg-gray-50 p-2 space-y-1">
               {discount > 0 && (
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-gray-500">Descuento</span>
-                  <span className="text-red-500 font-medium">-{formatCurrency(discount)}</span>
-                </div>
+                <>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-gray-500">Subtotal</span>
+                    <span className="text-gray-800 font-medium">{formatCurrency(subtotal)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-gray-500">Descuento</span>
+                    <span className="text-red-500 font-medium">-{formatCurrency(discount)}</span>
+                  </div>
+                </>
               )}
-              <div className="flex items-center justify-between border-t border-gray-200 pt-2">
-                <span className="text-base font-bold text-gray-800">Total</span>
-                <span className="text-lg font-bold text-primary whitespace-nowrap">{formatCurrency(total)}</span>
+              <div className={`flex items-center justify-between ${discount > 0 ? 'border-t border-gray-200 pt-1' : ''}`}>
+                <span className="text-sm font-bold text-gray-800">Total</span>
+                <span className="text-base font-bold text-primary whitespace-nowrap">{formatCurrency(total)}</span>
               </div>
             </div>
 
-            {/* Botón confirmar */}
+            {/* Botón confirmar compacto */}
             <button
               onClick={onConfirmSale}
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-primary-dark active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-primary-dark active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? (
                 <>
