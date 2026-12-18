@@ -13,12 +13,14 @@ import {
   ChevronRight,
   X,
   ClipboardList,
+  Wallet,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { BRAND } from "../../config/brand";
 
 const mainNav = [
   { name: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
+  { name: "Caja", href: "/admin/caja", icon: Wallet },
   { name: "Ventas", href: "/admin/ventas", icon: ShoppingCart },
   { name: "Historial", href: "/admin/historial", icon: History },
   { name: "Pedidos", href: "/admin/pedidos", icon: ClipboardList },

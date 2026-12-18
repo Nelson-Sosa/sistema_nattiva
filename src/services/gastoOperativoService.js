@@ -1,6 +1,9 @@
 import {
   collection,
+  doc,
   addDoc,
+  updateDoc,
+  deleteDoc,
   getDocs,
   query,
   orderBy,
@@ -9,6 +12,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
 import { clearDashboardCache } from "./dashboardService";
+import { getActiveCashSession } from "./cajaService";
 
 const COLLECTION = "gastos_operativos";
 
@@ -28,6 +32,7 @@ export function validateGasto(data) {
       nombreGasto: nombre,
       monto: Math.round(monto),
       fecha: data.fecha || new Date(),
+      paymentSource: data.paymentSource === "caja" ? "caja" : "externo",
     },
   };
 }
@@ -36,9 +41,20 @@ export async function createGasto(data) {
   const { valid, errors, sanitized } = validateGasto(data);
   if (!valid) throw new Error("VALIDATION_ERROR");
 
+  let cashSessionId = data.cashSessionId || null;
+  if (sanitized.paymentSource === "caja" && !cashSessionId) {
+    const activeSession = await getActiveCashSession();
+    if (!activeSession) {
+      throw new Error("NO_OPEN_CASH_SESSION");
+    }
+    cashSessionId = activeSession.id;
+  }
+
   const docRef = await addDoc(collection(db, COLLECTION), {
     nombreGasto: sanitized.nombreGasto,
     monto: sanitized.monto,
+    paymentSource: sanitized.paymentSource,
+    cashSessionId: sanitized.paymentSource === "caja" ? cashSessionId : null,
     fecha: Timestamp.fromDate(new Date(sanitized.fecha)),
     createdAt: Timestamp.fromDate(new Date()),
   });
@@ -46,6 +62,38 @@ export async function createGasto(data) {
   clearDashboardCache();
 
   return { id: docRef.id };
+}
+
+export async function updateGasto(id, data) {
+  const { valid, sanitized } = validateGasto(data);
+  if (!valid) throw new Error("VALIDATION_ERROR");
+
+  let cashSessionId = null;
+  if (sanitized.paymentSource === "caja") {
+    cashSessionId = data.existingCashSessionId || null;
+    if (!cashSessionId) {
+      const activeSession = await getActiveCashSession();
+      if (!activeSession) {
+        throw new Error("NO_OPEN_CASH_SESSION");
+      }
+      cashSessionId = activeSession.id;
+    }
+  }
+
+  await updateDoc(doc(db, COLLECTION, id), {
+    nombreGasto: sanitized.nombreGasto,
+    monto: sanitized.monto,
+    paymentSource: sanitized.paymentSource,
+    cashSessionId,
+    updatedAt: Timestamp.fromDate(new Date()),
+  });
+
+  clearDashboardCache();
+}
+
+export async function deleteGasto(id) {
+  await deleteDoc(doc(db, COLLECTION, id));
+  clearDashboardCache();
 }
 
 export async function getGastos() {

@@ -25,7 +25,7 @@ const ORDERS_COLLECTION = "orders";
 const PRODUCTS_COLLECTION = "products";
 const CLIENTS_COLLECTION = "clients";
 
-export async function createOrder({ items, subtotal, discountType, discountValue, discount, total, paymentMethod, clientId, clientName, userId }) {
+export async function createOrder({ items, subtotal, discountType, discountValue, discount, total, paymentMethod, clientId, clientName, userId, cashSessionId }) {
   if (!items || items.length === 0) throw new Error("EMPTY_ORDER");
   if (!paymentMethod) throw new Error("MISSING_PAYMENT_METHOD");
   if (total < 0) throw new Error("NEGATIVE_TOTAL");
@@ -135,6 +135,7 @@ export async function createOrder({ items, subtotal, discountType, discountValue
       status: "completed",
       // POS sales never originate from a pedido
       pedidoId: null,
+      cashSessionId: cashSessionId || null,
       createdBy: userId,
       createdAt: serverTimestamp(),
     };

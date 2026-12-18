@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
-import { Search, Plus, Minus, Trash2, ShoppingCart, CreditCard, Banknote, Check, X, Package, Tag, AlertTriangle, TrendingUp } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Search, Plus, Minus, Trash2, ShoppingCart, CreditCard, Banknote, Check, X, Package, Tag, AlertTriangle, TrendingUp, Wallet } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
 import { useProducts } from "../../hooks/useProducts";
@@ -7,6 +8,7 @@ import * as orderService from "../../services/orderService";
 import * as clientService from "../../services/clientService";
 import { getCategories } from "../../services/categoryService";
 import { getSalesStats } from "../../services/salesStatsService";
+import { getCashStatus } from "../../services/cajaService";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { calculateDiscount } from "../../utils/calculateDiscount";
 import { getThumbImage } from "../../lib/cloudinary";
@@ -259,16 +261,16 @@ function CartPanel({
       {cart.length > 0 && (
         <div className="shrink-0 border-t border-border bg-white px-3 py-2.5 space-y-2">
             
-            {/* Cliente y Descuento en columna única */}
-            <div className="space-y-2">
+            {/* Cliente y Descuento lado a lado */}
+            <div className="flex items-start gap-2">
               
               {/* Selector de Cliente */}
-              <div>
+              <div className="min-w-0 flex-1">
                 <label className="block text-xs font-medium text-gray-500 mb-0.5">Cliente</label>
                 <select
                   value={selectedClientId}
                   onChange={(e) => onClientIdChange(e.target.value)}
-                  className="w-full rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm text-gray-800 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm text-gray-800 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 >
                   <option value="">Cliente general</option>
                   {clients.map((c) => (
@@ -278,36 +280,36 @@ function CartPanel({
               </div>
 
               {/* Selector de Descuento */}
-              <div>
+              <div className={discountType === "none" ? "w-28 shrink-0" : "w-40 shrink-0"}>
                 <label className="block text-xs font-medium text-gray-500 mb-0.5">Descuento</label>
-                <div className="flex gap-2">
+                <div className="flex gap-1.5">
                   <select
                     value={discountType}
                     onChange={(e) => onDiscountTypeChange(e.target.value)}
-                    className="w-28 rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm text-gray-700 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    className={`${discountType === "none" ? "w-full" : "w-[66px] shrink-0"} rounded-lg border border-gray-200 px-2 py-1.5 text-sm text-gray-700 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20`}
                   >
                     <option value="none">Sin desc.</option>
                     <option value="percentage">%</option>
                     <option value="fixed">Fijo</option>
                   </select>
                   {discountType !== "none" && (
-                    <div className="relative flex-1">
+                    <div className="relative min-w-0 flex-1">
                       <input
                         type="text"
                         inputMode="decimal"
                         value={discountValue}
                         onChange={(e) => onDiscountValueChange(e.target.value)}
                         placeholder={discountType === "percentage" ? "10" : "5000"}
-                        className="w-full rounded-lg border border-gray-200 px-2.5 py-1.5 pr-8 text-sm text-gray-800 placeholder-gray-400 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                        className="w-full rounded-lg border border-gray-200 px-2 py-1.5 pr-6 text-sm text-gray-800 placeholder-gray-400 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                       />
-                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-400">
+                      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">
                         {discountType === "percentage" ? "%" : "Gs"}
                       </span>
                     </div>
                   )}
                 </div>
                 {discount > 0 && (
-                  <p className="mt-1 text-xs text-emerald-600 font-medium">
+                  <p className="mt-0.5 text-right text-[11px] text-emerald-600 font-medium">
                     -{formatCurrency(discount)}
                   </p>
                 )}
@@ -397,6 +399,7 @@ function CartPanel({
 
 export default function Ventas() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const { products, loading } = useProducts();
   const searchRef = useRef(null);
   const sheetRef = useRef(null);
@@ -416,6 +419,30 @@ export default function Ventas() {
   const [variantModalProduct, setVariantModalProduct] = useState(null);
   const [salesStats, setSalesStats] = useState({});
   const [loadingStats, setLoadingStats] = useState(false);
+  const [cashSession, setCashSession] = useState(null);
+  const [pendingSession, setPendingSession] = useState(null);
+  const [loadingCash, setLoadingCash] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    async function checkCash() {
+      try {
+        const { activeSession, pendingSession: pending } = await getCashStatus();
+        if (active) {
+          setCashSession(activeSession);
+          setPendingSession(pending);
+        }
+      } catch {
+        // silent
+      } finally {
+        if (active) setLoadingCash(false);
+      }
+    }
+    checkCash();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     searchRef.current?.focus();
@@ -613,6 +640,10 @@ export default function Ventas() {
   const clientName = selectedClient?.name || "";
 
   const handleConfirmSale = useCallback(async () => {
+    if (!cashSession) {
+      toast.error("Abrí la caja para empezar a vender");
+      return;
+    }
     if (cart.length === 0) {
       toast.error("Agregá productos al carrito");
       return;
@@ -637,6 +668,7 @@ export default function Ventas() {
         clientId: selectedClientId || null,
         clientName: clientName || null,
         userId: user.uid,
+        cashSessionId: cashSession.id,
       });
       toast.success(`Venta registrada — Total: ${formatCurrency(total)}`);
       clearCart();
@@ -714,7 +746,7 @@ export default function Ventas() {
   }, [cart.length, submitting, handleConfirmSale, paymentMethod]);
 
   // ─── Loading ───────────────────────────────────────────────
-  if (loading) {
+  if (loading || loadingCash) {
     return (
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-col gap-4 md:flex-row">
@@ -732,6 +764,41 @@ export default function Ventas() {
             </div>
           </div>
           <div className="hidden md:block md:w-80 xl:w-96 h-96 animate-pulse rounded-xl bg-gray-100" />
+        </div>
+      </div>
+    );
+  }
+
+  // ─── Caja cerrada ──────────────────────────────────────────
+  if (!cashSession) {
+    return (
+      <div className="mx-auto max-w-lg py-12 px-4">
+        <div className="rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-border sm:p-8">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-light text-primary">
+            <Wallet className="h-7 w-7" />
+          </div>
+          <h2 className="mt-4 text-lg font-bold text-gray-900">
+            Abrí la caja para empezar a vender
+          </h2>
+          <p className="mt-2 text-sm text-gray-500">
+            Para registrar ventas del día necesitás iniciar la caja con el monto de apertura.
+          </p>
+          {pendingSession && (
+            <div className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-left text-xs text-amber-800 ring-1 ring-amber-200">
+              <p className="font-semibold">Caja anterior pendiente de cierre</p>
+              <p className="mt-0.5 text-amber-700">
+                La caja del {pendingSession.dateKey} quedó abierta sin arqueo. Podés revisarla o cerrarla desde Caja.
+              </p>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => navigate("/admin/caja")}
+            className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-dark"
+          >
+            <Wallet className="h-4 w-4" />
+            Ir a abrir caja
+          </button>
         </div>
       </div>
     );

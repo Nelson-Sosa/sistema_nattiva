@@ -166,13 +166,13 @@ export async function createPedido({
  * A pedido that is already "delivered" or "cancelled" cannot be transitioned
  * here. Use cancelOrder() in orderService to annul a delivered sale.
  */
-export async function updatePedidoStatus(pedidoId, newStatus, { paymentMethod, userId } = {}) {
+export async function updatePedidoStatus(pedidoId, newStatus, { paymentMethod, userId, cashSessionId } = {}) {
   if (!Object.values(PEDIDO_STATUS).includes(newStatus)) {
     throw new Error(`INVALID_STATUS:${newStatus}`);
   }
 
   if (newStatus === PEDIDO_STATUS.DELIVERED) {
-    return _deliverPedido(pedidoId, paymentMethod, userId);
+    return _deliverPedido(pedidoId, paymentMethod, userId, cashSessionId);
   }
 
   if (newStatus === PEDIDO_STATUS.CANCELLED) {
@@ -262,7 +262,7 @@ async function _cancelPedido(pedidoId, userId) {
 //  6. UPDATE pedido     → status = delivered, saleOrderId
 //  7. UPDATE client     → orderCount++, totalSpent += total
 // ─────────────────────────────────────────────────────────────
-async function _deliverPedido(pedidoId, paymentMethod, userId) {
+async function _deliverPedido(pedidoId, paymentMethod, userId, cashSessionId) {
   if (!paymentMethod) throw new Error("MISSING_PAYMENT_METHOD");
 
   const pedidoRef = doc(db, PEDIDOS_COLLECTION, pedidoId);
@@ -335,6 +335,7 @@ async function _deliverPedido(pedidoId, paymentMethod, userId) {
       clientName: pedido.clientName || null,
       status: "completed",
       pedidoId: pedidoId, // back-reference so Historial can trace origin
+      cashSessionId: cashSessionId || null,
       createdBy: userId,
       createdAt: serverTimestamp(),
     });

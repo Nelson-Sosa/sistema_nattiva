@@ -72,6 +72,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Cash Sessions (Caja diaria) collection
+    match /cash_sessions/{sessionId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin();
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
     // Deny everything else
     match /{document=**} {
       allow read, write: if false;

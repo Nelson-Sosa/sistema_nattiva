@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import * as pedidoService from "../../services/pedidoService";
+import { getActiveCashSession } from "../../services/cajaService";
 import * as clientService from "../../services/clientService";
 import { getProducts } from "../../services/productService";
 import { formatCurrency } from "../../utils/formatCurrency";
@@ -964,9 +965,21 @@ export default function Pedidos() {
     if (!deliverTarget) return;
     setDelivering(true);
     try {
+      let cashSessionId = null;
+      const activeSession = await getActiveCashSession();
+      if (paymentMethod === "cash" && !activeSession) {
+        toast.error("No hay caja abierta hoy. Abrí la caja antes de cobrar en efectivo.");
+        setDelivering(false);
+        return;
+      }
+      if (activeSession) {
+        cashSessionId = activeSession.id;
+      }
+
       await pedidoService.updatePedidoStatus(deliverTarget.id, "delivered", {
         paymentMethod,
         userId: user?.uid,
+        cashSessionId,
       });
       toast.success("Pedido entregado ✓ — Venta registrada en Historial");
       setPedidos((prev) =>

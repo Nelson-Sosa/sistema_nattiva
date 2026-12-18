@@ -18,6 +18,7 @@ const Clients = lazy(() => import("./pages/admin/Clients"));
 const ClientDetail = lazy(() => import("./pages/admin/ClientDetail"));
 const GastosOperativos = lazy(() => import("./pages/admin/GastosOperativos"));
 const Pedidos = lazy(() => import("./pages/admin/Pedidos"));
+const Caja = lazy(() => import("./pages/admin/Caja"));
 
 function PageLoader() {
   return (
@@ -58,6 +59,7 @@ function App() {
               <Route path="clientes/:id" element={<ClientDetail />} />
               <Route path="gastos" element={<GastosOperativos />} />
               <Route path="pedidos" element={<Pedidos />} />
+              <Route path="caja" element={<Caja />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/login" replace />} />
