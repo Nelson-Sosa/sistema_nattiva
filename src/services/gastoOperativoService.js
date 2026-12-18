@@ -8,13 +8,16 @@ import {
   query,
   orderBy,
   where,
+  limit,
   Timestamp,
 } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
 import { clearDashboardCache } from "./dashboardService";
 import { getActiveCashSession } from "./cajaService";
+import { createMemoryCache } from "../utils/memoryCache";
 
 const COLLECTION = "gastos_operativos";
+const gastosCache = createMemoryCache(2 * 60 * 1000);
 
 export function validateGasto(data) {
   const errors = {};
@@ -60,6 +63,7 @@ export async function createGasto(data) {
   });
 
   clearDashboardCache();
+  gastosCache.invalidate();
 
   return { id: docRef.id };
 }
@@ -89,20 +93,34 @@ export async function updateGasto(id, data) {
   });
 
   clearDashboardCache();
+  gastosCache.invalidate();
 }
 
 export async function deleteGasto(id) {
   await deleteDoc(doc(db, COLLECTION, id));
   clearDashboardCache();
+  gastosCache.invalidate();
 }
 
-export async function getGastos() {
-  const q = query(collection(db, COLLECTION), orderBy("createdAt", "desc"));
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map((doc) => ({
-    id: doc.id,
-    ...doc.data(),
-  }));
+export async function getGastos({ limitCount = 100, forceRefresh = false } = {}) {
+  const fetchFromFirestore = async () => {
+    const constraints = [orderBy("createdAt", "desc")];
+    if (limitCount && limitCount > 0) {
+      constraints.push(limit(limitCount));
+    }
+    const q = query(collection(db, COLLECTION), ...constraints);
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map((doc) => ({
+      id: doc.id,
+      ...doc.data(),
+    }));
+  };
+
+  // Solo cachear la consulta acotada por defecto (100 registros)
+  if (limitCount === 100) {
+    return gastosCache.get(fetchFromFirestore, { forceRefresh });
+  }
+  return fetchFromFirestore();
 }
 
 export async function getGastosDelDia() {

@@ -31,11 +31,13 @@ function formatDateShort(ts) {
 }
 
 const PAGE_SIZE = 10;
+const DEFAULT_GASTOS_LIMIT = 100;
 
 export default function GastosOperativos() {
   const [gastos, setGastos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [limitCount, setLimitCount] = useState(DEFAULT_GASTOS_LIMIT);
 
   const [nombreGasto, setNombreGasto] = useState("");
   const [monto, setMonto] = useState("");
@@ -57,10 +59,10 @@ export default function GastosOperativos() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  async function loadGastos() {
+  async function loadGastos(customLimit = limitCount, forceRefresh = false) {
     setLoading(true);
     try {
-      const data = await gastoService.getGastos();
+      const data = await gastoService.getGastos({ limitCount: customLimit, forceRefresh });
       setGastos(data);
     } catch {
       // silent
@@ -70,7 +72,7 @@ export default function GastosOperativos() {
   }
 
   useEffect(() => {
-    loadGastos();
+    loadGastos(DEFAULT_GASTOS_LIMIT);
   }, []);
 
   const todayTotal = useMemo(() => {
@@ -146,7 +148,7 @@ export default function GastosOperativos() {
       });
       toast.success("Gasto actualizado");
       setEditTarget(null);
-      loadGastos();
+      loadGastos(limitCount, true);
     } catch (err) {
       if (err?.message === "NO_OPEN_CASH_SESSION") {
         toast.error("No hay caja abierta hoy. Abrí la caja o elegí Transf. / Dueña.");
@@ -165,7 +167,7 @@ export default function GastosOperativos() {
       await gastoService.deleteGasto(deleteTarget.id);
       toast.success("Gasto eliminado");
       setDeleteTarget(null);
-      loadGastos();
+      loadGastos(limitCount, true);
     } catch {
       toast.error("Error al eliminar el gasto");
     } finally {
@@ -191,7 +193,7 @@ export default function GastosOperativos() {
       setMonto("");
       setErrors({});
       setCurrentPage(1);
-      loadGastos();
+      loadGastos(limitCount, true);
     } catch (err) {
       if (err?.message === "NO_OPEN_CASH_SESSION") {
         toast.error("No hay caja abierta hoy. Abrí la caja o elegí Transferencia / Dueña.");
@@ -384,7 +386,21 @@ export default function GastosOperativos() {
                 <DollarSign className="h-4 w-4 text-primary" />
                 Gastos registrados
               </h3>
-              <span className="text-xs text-gray-400">{gastos.length} registro{gastos.length !== 1 ? "s" : ""}</span>
+              <span className="text-xs text-gray-400">
+                {gastos.length} registro{gastos.length !== 1 ? "s" : ""}
+                {limitCount !== null && gastos.length >= limitCount && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLimitCount(null);
+                      loadGastos(null, true);
+                    }}
+                    className="ml-2 font-medium text-primary hover:underline"
+                  >
+                    Ver todos
+                  </button>
+                )}
+              </span>
             </div>
 
             <div className="flex-1 overflow-y-auto min-h-0">
