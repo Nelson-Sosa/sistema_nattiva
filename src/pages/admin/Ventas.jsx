@@ -437,61 +437,6 @@ export default function Ventas() {
   }, []);
 
   useEffect(() => {
-    function handleKeyDown(e) {
-      // Escape: Cerrar carrito móvil
-      if (e.key === "Escape") {
-        setCartOpen(false);
-        return;
-      }
-
-      // F2: Enfocar buscador de productos
-      if (e.key === "F2") {
-        e.preventDefault();
-        searchRef.current?.focus();
-        searchRef.current?.select();
-        toast.success("Buscador enfocado", { duration: 1500, icon: "🔍" });
-        return;
-      }
-
-      // F3: Alternar método de pago
-      if (e.key === "F3") {
-        e.preventDefault();
-        setPaymentMethod((prev) => {
-          const newMethod = prev === "cash" ? "transfer" : "cash";
-          toast.success(
-            newMethod === "cash" ? "💵 Efectivo" : "💳 Transferencia",
-            { duration: 1500 }
-          );
-          return newMethod;
-        });
-        return;
-      }
-
-      // Enter: Confirmar venta (solo si hay productos en el carrito)
-      if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.altKey) {
-        // Verificar que no estemos en un input de texto o textarea
-        const target = e.target;
-        if (
-          target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT"
-        ) {
-          return;
-        }
-
-        if (cart.length > 0 && !submitting) {
-          e.preventDefault();
-          handleConfirmSale();
-        }
-        return;
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [cart.length, submitting, handleConfirmSale]);
-
-  useEffect(() => {
     if (cartOpen && sheetRef.current) {
       sheetRef.current.scrollTop = 0;
     }
@@ -689,6 +634,62 @@ export default function Ventas() {
       setSubmitting(false);
     }
   }, [cart, subtotal, discountType, discountValue, discount, total, paymentMethod, selectedClientId, clientName, user.uid]);
+
+  // ─── Keyboard shortcuts ────────────────────────────────────
+  useEffect(() => {
+    function handleKeyDown(e) {
+      // Escape: Cerrar carrito móvil
+      if (e.key === "Escape") {
+        setCartOpen(false);
+        return;
+      }
+
+      // F2: Enfocar buscador de productos
+      if (e.key === "F2") {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+        toast.success("Buscador enfocado", { duration: 1500, icon: "🔍" });
+        return;
+      }
+
+      // F3: Alternar método de pago
+      if (e.key === "F3") {
+        e.preventDefault();
+        setPaymentMethod((prev) => {
+          const newMethod = prev === "cash" ? "transfer" : "cash";
+          toast.success(
+            newMethod === "cash" ? "💵 Efectivo" : "💳 Transferencia",
+            { duration: 1500 }
+          );
+          return newMethod;
+        });
+        return;
+      }
+
+      // Enter: Confirmar venta (solo si hay productos en el carrito)
+      if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+        // Verificar que no estemos en un input de texto o textarea
+        const target = e.target;
+        if (
+          target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT"
+        ) {
+          return;
+        }
+
+        if (cart.length > 0 && !submitting) {
+          e.preventDefault();
+          handleConfirmSale();
+        }
+        return;
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [cart.length, submitting, handleConfirmSale]);
 
   // ─── Loading ───────────────────────────────────────────────
   if (loading) {
