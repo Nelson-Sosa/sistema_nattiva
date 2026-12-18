@@ -129,13 +129,29 @@ export default function Caja() {
     e.preventDefault();
     setOpeningSubmitting(true);
     try {
-      await cajaService.openCashSession({
+      const created = await cajaService.openCashSession({
         openingAmount: openingAmount === "" ? 0 : Number(openingAmount),
         user,
       });
+      const opening = Number(created.openingAmount) || 0;
+      setActiveSession(created);
+      setSummary({
+        openingAmount: opening,
+        extraIncomeTotal: 0,
+        cashSalesTotal: 0,
+        transferSalesTotal: 0,
+        totalSales: 0,
+        cashExpensesTotal: 0,
+        expectedCash: opening,
+        ordersCount: 0,
+        cashOrdersCount: 0,
+        transferOrdersCount: 0,
+        cashExpensesCount: 0,
+        cashExpensesList: [],
+      });
+      setHistory((prev) => [created, ...prev]);
       toast.success("Caja abierta correctamente");
       setOpeningAmount("");
-      await loadData();
     } catch (err) {
       if (err?.message === "CASH_SESSION_ALREADY_OPEN") {
         toast.error("Ya hay una caja abierta hoy");
@@ -158,16 +174,33 @@ export default function Caja() {
 
     setIncomeSubmitting(true);
     try {
-      await cajaService.addExtraIncome(activeSession.id, {
+      const entry = await cajaService.addExtraIncome(activeSession.id, {
         amount,
         reason: incomeReason,
         user,
       });
+      setActiveSession((prev) =>
+        prev
+          ? {
+              ...prev,
+              extraIncomeTotal: (Number(prev.extraIncomeTotal) || 0) + entry.amount,
+              extraIncomes: [...(prev.extraIncomes || []), entry],
+            }
+          : prev,
+      );
+      setSummary((prev) =>
+        prev
+          ? {
+              ...prev,
+              extraIncomeTotal: prev.extraIncomeTotal + entry.amount,
+              expectedCash: prev.expectedCash + entry.amount,
+            }
+          : prev,
+      );
       toast.success("Ingreso de efectivo registrado");
       setIncomeAmount("");
       setIncomeReason("");
       setIncomeModalOpen(false);
-      await loadData();
     } catch {
       toast.error("Error al registrar el ingreso");
     } finally {
@@ -197,15 +230,41 @@ export default function Caja() {
 
     setCloseSubmitting(true);
     try {
-      await cajaService.closeCashSession(closeTarget.id, {
+      const result = await cajaService.closeCashSession(closeTarget.id, {
         countedCash: Number(countedCash),
         observation,
         user,
       });
+      const closedByName = user?.displayName || user?.name || user?.email || "Admin";
+      const closedId = closeTarget.id;
+      const cleanObs = observation.trim() || null;
+
+      if (activeSession?.id === closedId) {
+        setActiveSession(null);
+        setSummary(null);
+      }
+      if (pendingSession?.id === closedId) {
+        setPendingSession(null);
+      }
+      setHistory((prev) =>
+        prev.map((item) =>
+          item.id === closedId
+            ? {
+                ...item,
+                status: "closed",
+                closedByName,
+                countedCash: result.countedCash,
+                expectedCash: result.expectedCash,
+                difference: result.difference,
+                observation: cleanObs,
+              }
+            : item,
+        ),
+      );
+
       toast.success("Caja cerrada correctamente");
       setCloseTarget(null);
       setCloseTargetSummary(null);
-      await loadData();
     } catch {
       toast.error("Error al cerrar la caja");
     } finally {

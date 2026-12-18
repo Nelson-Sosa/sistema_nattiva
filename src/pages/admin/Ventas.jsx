@@ -464,19 +464,24 @@ export default function Ventas() {
   }, []);
 
   useEffect(() => {
+    if (activeCategory !== "best-sellers") return;
+    let active = true;
     async function loadSalesStats() {
       setLoadingStats(true);
       try {
-        const stats = await getSalesStats(30); // Últimos 30 días
-        setSalesStats(stats);
+        const stats = await getSalesStats(30); // Últimos 30 días (cacheado en memoria)
+        if (active) setSalesStats(stats);
       } catch (error) {
         console.error("Error cargando estadísticas:", error);
       } finally {
-        setLoadingStats(false);
+        if (active) setLoadingStats(false);
       }
     }
     loadSalesStats();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [activeCategory]);
 
   useEffect(() => {
     if (cartOpen && sheetRef.current) {
@@ -871,6 +876,9 @@ export default function Ventas() {
                 >
                   <span className="inline-flex items-center gap-1">
                     ★ Más vendidos
+                    {loadingStats && (
+                      <span className="h-3 w-3 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />
+                    )}
                   </span>
                 </button>
 
