@@ -26,9 +26,11 @@ import * as clientService from "../../services/clientService";
 import { getProducts } from "../../services/productService";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { calculateDiscount } from "../../utils/calculateDiscount";
+import { hasAvailableStock } from "../../utils/variantUtils";
 import PageContainer from "../../components/layout/PageContainer";
 import EmptyState from "../../components/ui/EmptyState";
 import StatCard from "../../components/ui/StatCard";
+import VariantSelectorModal from "../../components/pos/VariantSelectorModal";
 import { useAuth } from "../../context/AuthContext";
 import { useProducts } from "../../hooks/useProducts";
 
@@ -410,6 +412,7 @@ function CreatePedidoModal({ onClose, onCreated, userId }) {
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [stockError, setStockError] = useState(null);
+  const [variantModalProduct, setVariantModalProduct] = useState(null);
 
   useEffect(() => {
     clientService.getClients().then(setClients).catch(() => {});
@@ -429,8 +432,15 @@ function CreatePedidoModal({ onClose, onCreated, userId }) {
   }, [activeProducts, search]);
 
   function addToCart(product) {
+    // Si tiene variantes, abrir modal de selección
+    if (product.hasVariants && product.variants && product.variants.length > 0) {
+      setVariantModalProduct(product);
+      return;
+    }
+
+    // Producto sin variantes: lógica original
     setCart((prev) => {
-      const existing = prev.find((i) => i.productId === product.id);
+      const existing = prev.find((i) => i.productId === product.id && !i.variantId);
       if (existing) {
         const stockDisponible = product.stock - (product.stockReservado ?? 0);
         if (existing.quantity >= stockDisponible) {
@@ -438,7 +448,7 @@ function CreatePedidoModal({ onClose, onCreated, userId }) {
           return prev;
         }
         return prev.map((i) =>
-          i.productId === product.id ? { ...i, quantity: i.quantity + 1 } : i,
+          i.productId === product.id && !i.variantId ? { ...i, quantity: i.quantity + 1 } : i,
         );
       }
       const stockDisponible = product.stock - (product.stockReservado ?? 0);
@@ -456,16 +466,67 @@ function CreatePedidoModal({ onClose, onCreated, userId }) {
           quantity: 1,
           maxDisponible: stockDisponible,
           subtotal: product.salePrice,
+          variantId: null,
+          variantName: null,
         },
       ];
     });
   }
 
-  function updateQty(productId, delta) {
+  function addVariantToCart(variant, quantity = 1) {
+    const product = variantModalProduct;
+    if (!product || !variant) return;
+
+    setCart((prev) => {
+      const existing = prev.find(
+        (item) => item.productId === product.id && item.variantId === variant.id
+      );
+      
+      const disponible = variant.stock - (variant.stockReservado ?? 0);
+      
+      if (existing) {
+        const newQuantity = existing.quantity + quantity;
+        if (newQuantity > disponible) {
+          toast.error(`Stock disponible para ${variant.size}-${variant.color}: ${disponible}`);
+          return prev;
+        }
+        return prev.map((item) => {
+          if (item.productId === product.id && item.variantId === variant.id) {
+            return { ...item, quantity: newQuantity, subtotal: item.unitPrice * newQuantity };
+          }
+          return item;
+        });
+      }
+      
+      if (disponible <= 0) {
+        toast.error(`Sin stock disponible para ${variant.size}-${variant.color}`);
+        return prev;
+      }
+      
+      return [
+        ...prev,
+        {
+          productId: product.id,
+          name: product.name,
+          sku: variant.sku || product.sku || "",
+          unitPrice: product.salePrice,
+          quantity: quantity,
+          maxDisponible: disponible,
+          subtotal: product.salePrice * quantity,
+          variantId: variant.id,
+          variantName: `${variant.size} - ${variant.color}`,
+        },
+      ];
+    });
+  }
+
+  function updateQty(productId, delta, variantId = null) {
     setCart((prev) =>
       prev
         .map((item) => {
           if (item.productId !== productId) return item;
+          if (item.variantId !== variantId) return item;
+          
           const next = item.quantity + delta;
           if (next <= 0) return null;
           if (next > item.maxDisponible) {
@@ -493,8 +554,15 @@ function CreatePedidoModal({ onClose, onCreated, userId }) {
     setStockError(null);
     try {
       await pedidoService.createPedido({
-        items: cart.map(({ productId, name, sku, unitPrice, quantity, subtotal: st }) => ({
-          productId, name, sku, unitPrice, quantity, subtotal: st,
+        items: cart.map(({ productId, name, sku, unitPrice, quantity, subtotal: st, variantId, variantName }) => ({
+          productId, 
+          name, 
+          sku, 
+          unitPrice, 
+          quantity, 
+          subtotal: st,
+          variantId: variantId || null,
+          variantName: variantName || null,
         })),
         subtotal,
         discountType: discountType === "none" ? null : discountType,
@@ -552,9 +620,15 @@ function CreatePedidoModal({ onClose, onCreated, userId }) {
             </div>
             <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
               {filtered.map((p) => {
-                const disponible = p.stock - (p.stockReservado ?? 0);
-                const isOut = disponible <= 0;
-                const inCart = cart.find((i) => i.productId === p.id);
+                // Para productos con variantes, verificar si al menos una tiene stock
+                const isOut = p.hasVariants 
+                  ? !hasAvailableStock(p.variants)
+                  : (p.stock - (p.stockReservado ?? 0)) <= 0;
+                const inCart = cart.some((i) => i.productId === p.id);
+                
+                // Calcular disponible para productos sin variantes
+                const disponible = !p.hasVariants ? p.stock - (p.stockReservado ?? 0) : null;
+                
                 return (
                   <button
                     key={p.id}
@@ -573,11 +647,28 @@ function CreatePedidoModal({ onClose, onCreated, userId }) {
                       <p className="text-xs text-primary font-semibold">{formatCurrency(p.salePrice)}</p>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className={`text-xs font-medium ${isOut ? "text-red-500" : disponible <= (p.minimumStock || 5) ? "text-amber-500" : "text-gray-500"}`}>
-                        {isOut ? "Sin stock" : `Disp: ${disponible}`}
-                      </p>
-                      {inCart && (
-                        <span className="text-[10px] font-semibold text-primary">{inCart.quantity} en pedido</span>
+                      {p.hasVariants ? (
+                        <>
+                          <p className="text-xs font-medium text-blue-600">
+                            {p.variants?.length || 0} variantes
+                          </p>
+                          {inCart && (
+                            <span className="text-[10px] font-semibold text-primary">
+                              {cart.filter(i => i.productId === p.id).reduce((sum, i) => sum + i.quantity, 0)} en pedido
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <p className={`text-xs font-medium ${isOut ? "text-red-500" : disponible <= (p.minimumStock || 5) ? "text-amber-500" : "text-gray-500"}`}>
+                            {isOut ? "Sin stock" : `Disp: ${disponible}`}
+                          </p>
+                          {inCart && (
+                            <span className="text-[10px] font-semibold text-primary">
+                              {cart.find(i => i.productId === p.id && !i.variantId)?.quantity || 0} en pedido
+                            </span>
+                          )}
+                        </>
                       )}
                     </div>
                   </button>
@@ -596,20 +687,23 @@ function CreatePedidoModal({ onClose, onCreated, userId }) {
                 ) : (
                   <div className="space-y-2">
                     {cart.map((item) => (
-                      <div key={item.productId} className="flex items-center gap-2 rounded-lg bg-gray-50 px-2.5 py-2">
+                      <div key={`${item.productId}-${item.variantId || 'no-variant'}`} className="flex items-center gap-2 rounded-lg bg-gray-50 px-2.5 py-2">
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-medium text-gray-800 truncate">{item.name}</p>
+                          {item.variantName && (
+                            <p className="text-xs text-primary font-medium">{item.variantName}</p>
+                          )}
                           <p className="text-xs text-gray-400">{formatCurrency(item.unitPrice)} c/u</p>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
-                          <button onClick={() => updateQty(item.productId, -1)} className="h-6 w-6 rounded border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-white">
+                          <button onClick={() => updateQty(item.productId, -1, item.variantId)} className="h-6 w-6 rounded border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-white">
                             <span className="text-sm leading-none">−</span>
                           </button>
                           <span className="w-6 text-center text-xs font-semibold">{item.quantity}</span>
-                          <button onClick={() => updateQty(item.productId, 1)} className="h-6 w-6 rounded border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-white">
+                          <button onClick={() => updateQty(item.productId, 1, item.variantId)} className="h-6 w-6 rounded border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-white">
                             <span className="text-sm leading-none">+</span>
                           </button>
-                          <button onClick={() => setCart((p) => p.filter((i) => i.productId !== item.productId))} className="ml-1 h-6 w-6 rounded flex items-center justify-center text-gray-300 hover:text-danger">
+                          <button onClick={() => setCart((p) => p.filter((i) => !(i.productId === item.productId && i.variantId === item.variantId)))} className="ml-1 h-6 w-6 rounded flex items-center justify-center text-gray-300 hover:text-danger">
                             <X className="h-3.5 w-3.5" />
                           </button>
                         </div>
@@ -741,6 +835,20 @@ function CreatePedidoModal({ onClose, onCreated, userId }) {
           </div>
         </div>
       </div>
+
+      {/* Modal de selección de variantes */}
+      {variantModalProduct && (
+        <VariantSelectorModal
+          product={variantModalProduct}
+          onClose={() => setVariantModalProduct(null)}
+          onConfirm={(selectedVariants) => {
+            selectedVariants.forEach(variant => {
+              addVariantToCart(variant, 1);
+            });
+            setVariantModalProduct(null);
+          }}
+        />
+      )}
     </div>
   );
 }
