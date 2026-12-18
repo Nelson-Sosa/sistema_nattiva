@@ -26,6 +26,7 @@ import * as clientService from "../../services/clientService";
 import { getProducts } from "../../services/productService";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { calculateDiscount } from "../../utils/calculateDiscount";
+import { getThumbImage } from "../../lib/cloudinary";
 import { hasAvailableStock } from "../../utils/variantUtils";
 import { getCategoryColor, getProductInitials } from "../../utils/categoryColors";
 import PageContainer from "../../components/layout/PageContainer";
@@ -630,7 +631,8 @@ function CreatePedidoModal({ onClose, onCreated, userId }) {
                 // Calcular disponible para productos sin variantes
                 const disponible = !p.hasVariants ? p.stock - (p.stockReservado ?? 0) : null;
                 
-                // Obtener colores por categoría
+                // Obtener imagen optimizada o colores por categoría
+                const imageUrl = p.images?.[0] ? getThumbImage(p.images[0], 80) : null;
                 const categoryColors = getCategoryColor(p.categoryName);
                 const initials = getProductInitials(p.name);
                 
@@ -649,9 +651,9 @@ function CreatePedidoModal({ onClose, onCreated, userId }) {
                   >
                     {/* Imagen o Avatar */}
                     <div className="shrink-0">
-                      {p.imageUrl ? (
+                      {imageUrl ? (
                         <img
-                          src={p.imageUrl}
+                          src={imageUrl}
                           alt={p.name}
                           className="h-12 w-12 rounded-lg object-cover border border-gray-200"
                         />
