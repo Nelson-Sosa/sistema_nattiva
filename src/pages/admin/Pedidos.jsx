@@ -27,6 +27,7 @@ import { getProducts } from "../../services/productService";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { calculateDiscount } from "../../utils/calculateDiscount";
 import { hasAvailableStock } from "../../utils/variantUtils";
+import { getCategoryColor, getProductInitials } from "../../utils/categoryColors";
 import PageContainer from "../../components/layout/PageContainer";
 import EmptyState from "../../components/ui/EmptyState";
 import StatCard from "../../components/ui/StatCard";
@@ -629,6 +630,10 @@ function CreatePedidoModal({ onClose, onCreated, userId }) {
                 // Calcular disponible para productos sin variantes
                 const disponible = !p.hasVariants ? p.stock - (p.stockReservado ?? 0) : null;
                 
+                // Obtener colores por categoría
+                const categoryColors = getCategoryColor(p.categoryName);
+                const initials = getProductInitials(p.name);
+                
                 return (
                   <button
                     key={p.id}
@@ -642,10 +647,28 @@ function CreatePedidoModal({ onClose, onCreated, userId }) {
                         : "border-gray-100 bg-white hover:border-primary/30"
                     }`}
                   >
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-gray-800 truncate">{p.name}</p>
-                      <p className="text-xs text-primary font-semibold">{formatCurrency(p.salePrice)}</p>
+                    {/* Imagen o Avatar */}
+                    <div className="shrink-0">
+                      {p.imageUrl ? (
+                        <img
+                          src={p.imageUrl}
+                          alt={p.name}
+                          className="h-12 w-12 rounded-lg object-cover border border-gray-200"
+                        />
+                      ) : (
+                        <div
+                          className={`h-12 w-12 rounded-lg flex items-center justify-center font-semibold text-sm border-2 ${categoryColors.bg} ${categoryColors.text} ${categoryColors.border}`}
+                        >
+                          {initials}
+                        </div>
+                      )}
                     </div>
+                    
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-gray-800 leading-tight">{p.name}</p>
+                      <p className="text-xs text-primary font-semibold mt-0.5">{formatCurrency(p.salePrice)}</p>
+                    </div>
+                    
                     <div className="text-right shrink-0">
                       {p.hasVariants ? (
                         <>
