@@ -192,43 +192,65 @@ function CartPanel({
           ) : (
             <ul className="divide-y divide-gray-100">
               {cart.map((item) => (
-                <li key={`${item.productId}-${item.variantId || 'no-variant'}`} className="flex items-center gap-1.5 px-3 py-2 sm:gap-2 sm:px-5 sm:py-3">
-                  <div className="flex-1 min-w-0">
-                    <p className="truncate text-sm font-medium text-gray-800">{item.name}</p>
-                    {item.variantName && (
-                      <p className="text-xs text-primary font-medium">{item.variantName}</p>
-                    )}
-                    <p className="text-xs text-gray-400">{formatCurrency(item.unitPrice)} c/u</p>
-                  </div>
-                  <div className="flex items-center gap-0.5 sm:gap-1">
+                <li key={`${item.productId}-${item.variantId || 'no-variant'}`} className="px-3 py-3 sm:px-5 sm:py-4">
+                  
+                  {/* Fila superior: Nombre completo + Botón eliminar */}
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <h4 className="font-semibold text-slate-800 text-sm leading-snug flex-1">
+                      {item.name}
+                    </h4>
                     <button
-                      onClick={() => onUpdateQuantity(item.productId, -1, item.variantId)}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 sm:h-8 sm:w-8"
+                      onClick={() => onRemoveFromCart(item.productId, item.variantId)}
+                      className="shrink-0 flex h-7 w-7 items-center justify-center rounded-lg text-gray-300 transition-colors hover:bg-red-50 hover:text-red-500 sm:h-8 sm:w-8"
                     >
-                      <Minus className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                    </button>
-                    <span className="flex h-7 min-w-[28px] items-center justify-center text-xs font-semibold text-gray-800 sm:h-8 sm:min-w-[36px] sm:text-sm">
-                      {item.quantity}
-                    </span>
-                    <button
-                      onClick={() => onUpdateQuantity(item.productId, 1, item.variantId)}
-                      disabled={item.quantity >= item.maxStock}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:w-8"
-                    >
-                      <Plus className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                      <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                     </button>
                   </div>
-                  <div className="text-right min-w-[65px] sm:min-w-[75px]">
-                    <p className="text-xs font-semibold text-gray-800 sm:text-sm">
-                      {formatCurrency(item.unitPrice * item.quantity)}
-                    </p>
+
+                  {/* Fila inferior: Variante + Precio c/u | Controles + Subtotal */}
+                  <div className="flex items-center justify-between gap-2">
+                    
+                    {/* Izquierda: Variante y precio unitario */}
+                    <div className="flex-1 min-w-0">
+                      {item.variantName && (
+                        <p className="text-xs text-primary font-medium truncate">
+                          {item.variantName}
+                        </p>
+                      )}
+                      <p className="text-xs text-gray-400 mt-0.5">
+                        {formatCurrency(item.unitPrice)} c/u
+                      </p>
+                    </div>
+
+                    {/* Derecha: Controles de cantidad y subtotal */}
+                    <div className="flex items-center gap-2 sm:gap-3">
+                      <div className="flex items-center gap-0.5 sm:gap-1">
+                        <button
+                          onClick={() => onUpdateQuantity(item.productId, -1, item.variantId)}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 sm:h-8 sm:w-8"
+                        >
+                          <Minus className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        </button>
+                        <span className="flex h-7 min-w-[28px] items-center justify-center text-xs font-semibold text-gray-800 sm:h-8 sm:min-w-[36px] sm:text-sm">
+                          {item.quantity}
+                        </span>
+                        <button
+                          onClick={() => onUpdateQuantity(item.productId, 1, item.variantId)}
+                          disabled={item.quantity >= item.maxStock}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:w-8"
+                        >
+                          <Plus className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        </button>
+                      </div>
+                      
+                      <div className="text-right min-w-[70px] sm:min-w-[80px]">
+                        <p className="text-sm font-semibold text-gray-800 whitespace-nowrap">
+                          {formatCurrency(item.unitPrice * item.quantity)}
+                        </p>
+                      </div>
+                    </div>
+
                   </div>
-                  <button
-                    onClick={() => onRemoveFromCart(item.productId, item.variantId)}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg text-gray-300 transition-colors hover:bg-red-50 hover:text-red-500 sm:h-8 sm:w-8"
-                  >
-                    <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                  </button>
                 </li>
               ))}
             </ul>
@@ -237,57 +259,67 @@ function CartPanel({
 
         {/* Controles de venta dentro del scroll (fijos en tablet, scrollables en mobile/desktop) */}
         {cart.length > 0 && (
-          <div className="shrink-0 border-t border-border bg-white px-4 py-4 space-y-3.5 md:px-5 md:grid md:grid-cols-2 md:gap-4 md:space-y-0 lg:flex lg:flex-col lg:space-y-3.5 lg:gap-0">
-            <div>
-              <label className="text-xs font-medium text-gray-500">Cliente</label>
-              <select
-                value={selectedClientId}
-                onChange={(e) => onClientIdChange(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-800 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              >
-                <option value="">Cliente general</option>
-                {clients.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="text-xs font-medium text-gray-500">Descuento</label>
-              <div className="mt-1 flex gap-2">
+          <div className="shrink-0 border-t border-border bg-white px-4 py-4 space-y-3.5 md:px-5">
+            
+            {/* Grid responsive para Cliente y Descuento */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              
+              {/* Selector de Cliente */}
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Cliente</label>
                 <select
-                  value={discountType}
-                  onChange={(e) => onDiscountTypeChange(e.target.value)}
-                  className="rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-700 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  value={selectedClientId}
+                  onChange={(e) => onClientIdChange(e.target.value)}
+                  className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-800 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 >
-                  <option value="none">Sin desc.</option>
-                  <option value="percentage">%</option>
-                  <option value="fixed">Fijo</option>
+                  <option value="">Cliente general</option>
+                  {clients.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
                 </select>
-                {discountType !== "none" && (
-                  <div className="relative flex-1">
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={discountValue}
-                      onChange={(e) => onDiscountValueChange(e.target.value)}
-                      placeholder={discountType === "percentage" ? "Ej: 10" : "Ej: 5000"}
-                      className="w-full rounded-lg border border-gray-200 px-3 py-2.5 pr-8 text-sm text-gray-800 placeholder-gray-400 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                    />
-                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">
-                      {discountType === "percentage" ? "%" : "Gs"}
-                    </span>
-                  </div>
+              </div>
+
+              {/* Selector de Descuento */}
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Descuento</label>
+                <div className="flex gap-2">
+                  <select
+                    value={discountType}
+                    onChange={(e) => onDiscountTypeChange(e.target.value)}
+                    className="w-full sm:w-auto rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-700 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  >
+                    <option value="none">Sin desc.</option>
+                    <option value="percentage">%</option>
+                    <option value="fixed">Fijo</option>
+                  </select>
+                  {discountType !== "none" && (
+                    <div className="relative flex-1">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={discountValue}
+                        onChange={(e) => onDiscountValueChange(e.target.value)}
+                        placeholder={discountType === "percentage" ? "Ej: 10" : "Ej: 5000"}
+                        className="w-full rounded-lg border border-gray-200 px-3 py-2.5 pr-8 text-sm text-gray-800 placeholder-gray-400 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                      />
+                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">
+                        {discountType === "percentage" ? "%" : "Gs"}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                {discount > 0 && (
+                  <p className="mt-1.5 text-xs text-emerald-600 font-medium">
+                    Descuento: -{formatCurrency(discount)}
+                  </p>
                 )}
               </div>
-              {discount > 0 && (
-                <p className="mt-1 text-xs text-emerald-600">Descuento: -{formatCurrency(discount)}</p>
-              )}
             </div>
 
+            {/* Método de pago */}
             <div>
-              <label className="text-xs font-medium text-gray-500">Método de pago</label>
-              <div className="mt-1 flex gap-2">
+              <label className="block text-xs font-medium text-gray-500 mb-1">Método de pago</label>
+              <div className="flex gap-2">
                 <button
                   onClick={() => onPaymentMethodChange("cash")}
                   className={`flex flex-1 items-center justify-center gap-2 rounded-lg border-2 px-4 py-3 text-sm font-medium transition-all ${
@@ -313,7 +345,8 @@ function CartPanel({
               </div>
             </div>
 
-            <div className="rounded-lg bg-gray-50 p-3 space-y-1.5 md:flex md:flex-col md:justify-center lg:block">
+            {/* Resumen de totales */}
+            <div className="rounded-lg bg-gray-50 p-3.5 space-y-2">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-gray-500">Subtotal</span>
                 <span className="text-gray-800 font-medium">{formatCurrency(subtotal)}</span>
@@ -324,9 +357,9 @@ function CartPanel({
                   <span className="text-red-500 font-medium">-{formatCurrency(discount)}</span>
                 </div>
               )}
-              <div className="flex items-center justify-between border-t border-gray-200 pt-1.5 mt-auto lg:mt-0">
+              <div className="flex items-center justify-between border-t border-gray-200 pt-2">
                 <span className="text-base font-bold text-gray-800">Total</span>
-                <span className="text-lg font-bold text-primary">{formatCurrency(total)}</span>
+                <span className="text-lg font-bold text-primary whitespace-nowrap">{formatCurrency(total)}</span>
               </div>
             </div>
           </div>
