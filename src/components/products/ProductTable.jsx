@@ -1,10 +1,10 @@
 import { Pencil, EyeOff, Eye, Trash2, Search, Tag } from "lucide-react";
 import ProductStatusBadge from "./ProductStatusBadge";
 import StockBadge from "./StockBadge";
-import CategoryPlaceholder from "../ui/CategoryPlaceholder";
 import { getThumbImage } from "../../lib/cloudinary";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { calculateTotalStock } from "../../utils/variantUtils";
+import { getCategoryColor, getProductInitials } from "../../utils/categoryColors";
 
 export default function ProductTable({ products, onEdit, onToggleStatus, onDelete, onViewDetail }) {
   return (
@@ -40,6 +40,10 @@ export default function ProductTable({ products, onEdit, onToggleStatus, onDelet
               : prod.stock;
             const isLowStock = displayStock <= prod.minimumStock && displayStock > 0;
             const isOutOfStock = displayStock <= 0;
+            
+            // Colores por categoría
+            const categoryColors = getCategoryColor(prod.categoryName);
+            const initials = getProductInitials(prod.name);
 
             return (
               <tr key={prod.id} className="transition-colors hover:bg-gray-50/50">
@@ -55,10 +59,11 @@ export default function ProductTable({ products, onEdit, onToggleStatus, onDelet
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <CategoryPlaceholder
-                          size="sm"
-                          className="h-full w-full"
-                        />
+                        <div className={`flex h-full w-full items-center justify-center ${categoryColors.bg} ${categoryColors.border} border-2`}>
+                          <span className={`text-xs font-bold ${categoryColors.text}`}>
+                            {initials}
+                          </span>
+                        </div>
                       )}
                     </div>
                     <div className="min-w-0">
