@@ -7,8 +7,14 @@ import {
   Timestamp,
 } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
+import { createMemoryCache } from "../utils/memoryCache";
 
 const ORDERS_COLLECTION = "orders";
+const statsCache = new Map();
+
+export function invalidateSalesStatsCache() {
+  statsCache.clear();
+}
 
 /**
  * Obtiene estadísticas de ventas por producto
@@ -16,7 +22,11 @@ const ORDERS_COLLECTION = "orders";
  * @returns {Promise<Object>} Mapa { [productId]: totalUnitsVendidas }
  */
 export async function getSalesStats(days = 30) {
-  try {
+  if (!statsCache.has(days)) {
+    statsCache.set(days, createMemoryCache(3 * 60 * 1000));
+  }
+  return statsCache.get(days).get(async () => {
+    try {
     const now = new Date();
     const startDate = new Date(now);
     startDate.setDate(now.getDate() - days);
@@ -49,10 +59,11 @@ export async function getSalesStats(days = 30) {
     });
 
     return salesByProduct;
-  } catch (error) {
-    console.error("Error al obtener estadísticas de ventas:", error);
-    return {};
-  }
+    } catch (error) {
+      console.error("Error al obtener estadísticas de ventas:", error);
+      return {};
+    }
+  });
 }
 
 /**

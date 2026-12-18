@@ -11,8 +11,14 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
+import { createMemoryCache } from "../utils/memoryCache";
 
 const CLIENTS_COLLECTION = "clients";
+const clientsCache = createMemoryCache(3 * 60 * 1000);
+
+export function invalidateClientsCache() {
+  clientsCache.invalidate();
+}
 
 const PHONE_REGEX = /^[+]?[\d\s()-]{6,20}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -68,6 +74,7 @@ export async function createClient(data, userId) {
     updatedAt: serverTimestamp(),
   });
 
+  clientsCache.invalidate();
   return { id: docRef.id };
 }
 
@@ -81,16 +88,22 @@ export async function updateClient(id, data, userId) {
     updatedAt: serverTimestamp(),
   });
 
+  clientsCache.invalidate();
   return { id };
 }
 
-export async function getClients() {
-  const q = query(collection(db, CLIENTS_COLLECTION), orderBy("name", "asc"));
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map((doc) => ({
-    id: doc.id,
-    ...doc.data(),
-  }));
+export async function getClients({ forceRefresh = false } = {}) {
+  return clientsCache.get(
+    async () => {
+      const q = query(collection(db, CLIENTS_COLLECTION), orderBy("name", "asc"));
+      const snapshot = await getDocs(q);
+      return snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }));
+    },
+    { forceRefresh },
+  );
 }
 
 export async function getClientById(id) {

@@ -1,24 +1,35 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import * as productService from "../services/productService";
+import { useAdminData } from "../context/AdminDataContext";
 
 export function useProducts() {
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const adminData = useAdminData();
+  const [fallbackProducts, setFallbackProducts] = useState([]);
+  const [fallbackLoading, setFallbackLoading] = useState(!adminData);
 
   useEffect(() => {
-    setLoading(true);
+    if (adminData) return;
+    setFallbackLoading(true);
     const unsubscribe = productService.subscribeToProducts(
       (data) => {
-        setProducts(data);
-        setLoading(false);
+        setFallbackProducts(data);
+        setFallbackLoading(false);
       },
       (error) => {
         console.error("Error al cargar productos:", error);
-        setLoading(false);
-      }
+        setFallbackLoading(false);
+      },
     );
     return () => unsubscribe();
-  }, []);
+  }, [adminData]);
 
-  return { products, loading, reload: () => {} };
+  if (adminData) {
+    return {
+      products: adminData.products,
+      loading: adminData.productsLoading,
+      reload: () => {},
+    };
+  }
+
+  return { products: fallbackProducts, loading: fallbackLoading, reload: () => {} };
 }

@@ -20,6 +20,7 @@ import {
   getProductRef,
 } from "./stockUtils";
 import { clearDashboardCache } from "./dashboardService";
+import { invalidateSalesStatsCache } from "./salesStatsService";
 
 const ORDERS_COLLECTION = "orders";
 const PRODUCTS_COLLECTION = "products";
@@ -161,6 +162,7 @@ export async function createOrder({ items, subtotal, discountType, discountValue
   });
 
   clearDashboardCache();
+  invalidateSalesStatsCache();
 
   return { id: orderDocRef.id };
 }
@@ -353,6 +355,7 @@ export async function cancelOrder(orderId, userId) {
   });
 
   clearDashboardCache();
+  invalidateSalesStatsCache();
 
   return { id: orderId };
 }

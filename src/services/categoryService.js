@@ -13,13 +13,24 @@ import {
 } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
 import { validateCategory, normalizeText } from "../utils/categoryValidation";
+import { createMemoryCache } from "../utils/memoryCache";
 
 const COLLECTION = "categories";
+const categoriesCache = createMemoryCache(5 * 60 * 1000);
 
-export async function getCategories() {
-  const q = query(collection(db, COLLECTION), orderBy("name", "asc"));
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+export function invalidateCategoriesCache() {
+  categoriesCache.invalidate();
+}
+
+export async function getCategories({ forceRefresh = false } = {}) {
+  return categoriesCache.get(
+    async () => {
+      const q = query(collection(db, COLLECTION), orderBy("name", "asc"));
+      const snapshot = await getDocs(q);
+      return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    },
+    { forceRefresh },
+  );
 }
 
 export async function getCategoryById(id) {
@@ -43,6 +54,7 @@ export async function createCategory(data, userId) {
     updatedBy: userId,
   });
 
+  categoriesCache.invalidate();
   return { id: docRef.id, ...sanitized };
 }
 
@@ -58,6 +70,7 @@ export async function updateCategory(id, data, userId) {
     updatedAt: serverTimestamp(),
     updatedBy: userId,
   });
+  categoriesCache.invalidate();
 }
 
 export async function toggleCategoryStatus(id, newStatus, userId) {
@@ -69,6 +82,7 @@ export async function toggleCategoryStatus(id, newStatus, userId) {
     updatedAt: serverTimestamp(),
     updatedBy: userId,
   });
+  categoriesCache.invalidate();
 }
 
 export async function deleteCategory(id) {
@@ -79,6 +93,7 @@ export async function deleteCategory(id) {
     throw new Error("CATEGORY_IN_USE");
   }
   await deleteDoc(doc(db, COLLECTION, id));
+  categoriesCache.invalidate();
 }
 
 async function checkDuplicateName(name, excludeId) {
