@@ -69,6 +69,8 @@ function ProductCard({ product, cart, onAddToCart }) {
             <img 
               src={imageUrl} 
               alt={product.name} 
+              loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover"
             />
           </div>
@@ -416,6 +418,7 @@ export default function Ventas() {
   const [submitting, setSubmitting] = useState(false);
   const [categories, setCategories] = useState([]);
   const [activeCategory, setActiveCategory] = useState("all");
+  const [visibleCount, setVisibleCount] = useState(36);
   const [variantModalProduct, setVariantModalProduct] = useState(null);
   const [salesStats, setSalesStats] = useState({});
   const [loadingStats, setLoadingStats] = useState(false);
@@ -511,6 +514,11 @@ export default function Ventas() {
 
     return result;
   }, [products, search, activeCategory, salesStats]);
+
+  const visibleProducts = useMemo(
+    () => filteredProducts.slice(0, visibleCount),
+    [filteredProducts, visibleCount],
+  );
 
   function addToCart(product) {
     // Si el producto tiene variantes, abrir modal de selección
@@ -820,7 +828,10 @@ export default function Ventas() {
                 ref={searchRef}
                 type="text"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setVisibleCount(36);
+                }}
                 placeholder="Buscar producto por nombre o SKU..."
                 className="w-full rounded-xl border border-gray-200 bg-white py-3 pl-10 pr-16 text-sm text-gray-800 placeholder-gray-400 shadow-sm transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 sm:py-4 sm:pl-12 sm:text-base"
               />
@@ -833,7 +844,10 @@ export default function Ventas() {
             {categories.length > 0 && (
               <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
                 <button
-                  onClick={() => setActiveCategory("all")}
+                  onClick={() => {
+                    setActiveCategory("all");
+                    setVisibleCount(36);
+                  }}
                   className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap sm:px-3.5 sm:py-1.5 ${
                     activeCategory === "all"
                       ? "bg-primary-light text-primary border border-primary/30"
@@ -845,7 +859,10 @@ export default function Ventas() {
                 
                 {/* Chip Más vendidos */}
                 <button
-                  onClick={() => setActiveCategory("best-sellers")}
+                  onClick={() => {
+                    setActiveCategory("best-sellers");
+                    setVisibleCount(36);
+                  }}
                   className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap sm:px-3.5 sm:py-1.5 ${
                     activeCategory === "best-sellers"
                       ? "bg-amber-50 text-amber-700 border border-amber-300"
@@ -860,7 +877,10 @@ export default function Ventas() {
                 {categories.map((cat) => (
                   <button
                     key={cat.id}
-                    onClick={() => setActiveCategory(cat.id)}
+                    onClick={() => {
+                      setActiveCategory(cat.id);
+                      setVisibleCount(36);
+                    }}
                     className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap sm:px-3.5 sm:py-1.5 ${
                       activeCategory === cat.id
                         ? "bg-primary text-white"
@@ -876,10 +896,22 @@ export default function Ventas() {
 
           {/* Grid de productos */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {filteredProducts.map((product) => (
+            {visibleProducts.map((product) => (
               <ProductCard key={product.id} product={product} cart={cart} onAddToCart={addToCart} />
             ))}
           </div>
+
+          {filteredProducts.length > visibleCount && (
+            <div className="flex justify-center pt-1">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 36)}
+                className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:border-primary/40 hover:text-primary"
+              >
+                Mostrar más ({filteredProducts.length - visibleCount} restantes)
+              </button>
+            </div>
+          )}
 
           {filteredProducts.length === 0 && (
             <div className="flex flex-col items-center justify-center rounded-xl bg-white py-16 text-center shadow-sm ring-1 ring-border">
