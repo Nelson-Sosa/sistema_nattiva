@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { Search, Plus, Minus, Trash2, ShoppingCart, CreditCard, Banknote, Check, X, Package, Tag, AlertTriangle } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
@@ -318,7 +318,12 @@ function CartPanel({
 
             {/* Método de pago */}
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">Método de pago</label>
+              <label className="block text-xs font-medium text-gray-500 mb-1">
+                Método de pago
+                <span className="ml-1.5 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-400">
+                  F3
+                </span>
+              </label>
               <div className="flex gap-2">
                 <button
                   onClick={() => onPaymentMethodChange("cash")}
@@ -383,6 +388,9 @@ function CartPanel({
               <>
                 <Check className="h-5 w-5" />
                 Confirmar venta — {formatCurrency(total)}
+                <span className="ml-auto rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-medium">
+                  Enter
+                </span>
               </>
             )}
           </button>
@@ -430,11 +438,58 @@ export default function Ventas() {
 
   useEffect(() => {
     function handleKeyDown(e) {
-      if (e.key === "Escape") setCartOpen(false);
+      // Escape: Cerrar carrito móvil
+      if (e.key === "Escape") {
+        setCartOpen(false);
+        return;
+      }
+
+      // F2: Enfocar buscador de productos
+      if (e.key === "F2") {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+        toast.success("Buscador enfocado", { duration: 1500, icon: "🔍" });
+        return;
+      }
+
+      // F3: Alternar método de pago
+      if (e.key === "F3") {
+        e.preventDefault();
+        setPaymentMethod((prev) => {
+          const newMethod = prev === "cash" ? "transfer" : "cash";
+          toast.success(
+            newMethod === "cash" ? "💵 Efectivo" : "💳 Transferencia",
+            { duration: 1500 }
+          );
+          return newMethod;
+        });
+        return;
+      }
+
+      // Enter: Confirmar venta (solo si hay productos en el carrito)
+      if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+        // Verificar que no estemos en un input de texto o textarea
+        const target = e.target;
+        if (
+          target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT"
+        ) {
+          return;
+        }
+
+        if (cart.length > 0 && !submitting) {
+          e.preventDefault();
+          handleConfirmSale();
+        }
+        return;
+      }
     }
+
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [cart.length, submitting, handleConfirmSale]);
 
   useEffect(() => {
     if (cartOpen && sheetRef.current) {
@@ -589,7 +644,7 @@ export default function Ventas() {
   const selectedClient = clients.find((c) => c.id === selectedClientId);
   const clientName = selectedClient?.name || "";
 
-  async function handleConfirmSale() {
+  const handleConfirmSale = useCallback(async () => {
     if (cart.length === 0) {
       toast.error("Agregá productos al carrito");
       return;
@@ -633,7 +688,7 @@ export default function Ventas() {
     } finally {
       setSubmitting(false);
     }
-  }
+  }, [cart, subtotal, discountType, discountValue, discount, total, paymentMethod, selectedClientId, clientName, user.uid]);
 
   // ─── Loading ───────────────────────────────────────────────
   if (loading) {
@@ -677,8 +732,11 @@ export default function Ventas() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar producto por nombre o SKU..."
-                className="w-full rounded-xl border border-gray-200 bg-white py-3 pl-10 pr-4 text-sm text-gray-800 placeholder-gray-400 shadow-sm transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 sm:py-4 sm:pl-12 sm:text-base"
+                className="w-full rounded-xl border border-gray-200 bg-white py-3 pl-10 pr-16 text-sm text-gray-800 placeholder-gray-400 shadow-sm transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 sm:py-4 sm:pl-12 sm:text-base"
               />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-400 sm:text-xs">
+                F2
+              </span>
             </div>
 
             {/* Chips de categoría */}
