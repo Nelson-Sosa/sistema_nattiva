@@ -1,11 +1,12 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
-import { Search, Plus, Minus, Trash2, ShoppingCart, CreditCard, Banknote, Check, X, Package, Tag, AlertTriangle } from "lucide-react";
+import { Search, Plus, Minus, Trash2, ShoppingCart, CreditCard, Banknote, Check, X, Package, Tag, AlertTriangle, TrendingUp } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
 import { useProducts } from "../../hooks/useProducts";
 import * as orderService from "../../services/orderService";
 import * as clientService from "../../services/clientService";
 import { getCategories } from "../../services/categoryService";
+import { getSalesStats } from "../../services/salesStatsService";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { calculateDiscount } from "../../utils/calculateDiscount";
 import { getThumbImage } from "../../lib/cloudinary";
@@ -419,6 +420,8 @@ export default function Ventas() {
   const [categories, setCategories] = useState([]);
   const [activeCategory, setActiveCategory] = useState("all");
   const [variantModalProduct, setVariantModalProduct] = useState(null);
+  const [salesStats, setSalesStats] = useState({});
+  const [loadingStats, setLoadingStats] = useState(false);
 
   useEffect(() => {
     searchRef.current?.focus();
@@ -437,6 +440,21 @@ export default function Ventas() {
   }, []);
 
   useEffect(() => {
+    async function loadSalesStats() {
+      setLoadingStats(true);
+      try {
+        const stats = await getSalesStats(30); // Últimos 30 días
+        setSalesStats(stats);
+      } catch (error) {
+        console.error("Error cargando estadísticas:", error);
+      } finally {
+        setLoadingStats(false);
+      }
+    }
+    loadSalesStats();
+  }, []);
+
+  useEffect(() => {
     if (cartOpen && sheetRef.current) {
       sheetRef.current.scrollTop = 0;
     }
@@ -445,10 +463,12 @@ export default function Ventas() {
   const filteredProducts = useMemo(() => {
     let result = products.filter((p) => p.status === "active");
 
-    if (activeCategory !== "all") {
+    // Filtro por categoría (excepto "best-sellers")
+    if (activeCategory !== "all" && activeCategory !== "best-sellers") {
       result = result.filter((p) => p.categoryId === activeCategory);
     }
 
+    // Filtro por búsqueda
     if (search.trim()) {
       const q = search.trim().toLowerCase();
       result = result.filter(
@@ -459,8 +479,17 @@ export default function Ventas() {
       );
     }
 
+    // Ordenar por más vendidos si está activo ese filtro
+    if (activeCategory === "best-sellers") {
+      result = result.sort((a, b) => {
+        const soldA = salesStats[a.id] || 0;
+        const soldB = salesStats[b.id] || 0;
+        return soldB - soldA; // Mayor a menor
+      });
+    }
+
     return result;
-  }, [products, search, activeCategory]);
+  }, [products, search, activeCategory, salesStats]);
 
   function addToCart(product) {
     // Si el producto tiene variantes, abrir modal de selección
@@ -752,6 +781,21 @@ export default function Ventas() {
                 >
                   Todos
                 </button>
+                
+                {/* Chip Más vendidos */}
+                <button
+                  onClick={() => setActiveCategory("best-sellers")}
+                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap sm:px-3.5 sm:py-1.5 ${
+                    activeCategory === "best-sellers"
+                      ? "bg-amber-50 text-amber-700 border border-amber-300"
+                      : "bg-white border border-gray-200 text-gray-600 hover:border-amber-300 hover:text-amber-600"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1">
+                    ★ Más vendidos
+                  </span>
+                </button>
+
                 {categories.map((cat) => (
                   <button
                     key={cat.id}
@@ -778,12 +822,22 @@ export default function Ventas() {
 
           {filteredProducts.length === 0 && (
             <div className="flex flex-col items-center justify-center rounded-xl bg-white py-16 text-center shadow-sm ring-1 ring-border">
-              <Package className="h-12 w-12 text-gray-300" />
-              <p className="mt-3 text-sm text-gray-500">
-                {search.trim() || activeCategory !== "all"
-                  ? "No se encontraron productos activos"
-                  : "No hay productos activos disponibles"}
-              </p>
+              {activeCategory === "best-sellers" ? (
+                <>
+                  <TrendingUp className="h-12 w-12 text-amber-300" />
+                  <p className="mt-3 text-sm font-medium text-gray-700">Aún no hay suficientes ventas</p>
+                  <p className="mt-1 text-xs text-gray-400">Los productos más vendidos aparecerán aquí</p>
+                </>
+              ) : (
+                <>
+                  <Package className="h-12 w-12 text-gray-300" />
+                  <p className="mt-3 text-sm text-gray-500">
+                    {search.trim() || activeCategory !== "all"
+                      ? "No se encontraron productos activos"
+                      : "No hay productos activos disponibles"}
+                  </p>
+                </>
+              )}
             </div>
           )}
         </div>
