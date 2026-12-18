@@ -656,14 +656,13 @@ export default function Ventas() {
       // F3: Alternar método de pago
       if (e.key === "F3") {
         e.preventDefault();
-        setPaymentMethod((prev) => {
-          const newMethod = prev === "cash" ? "transfer" : "cash";
-          toast.success(
-            newMethod === "cash" ? "💵 Efectivo" : "💳 Transferencia",
-            { duration: 1500 }
-          );
-          return newMethod;
-        });
+        const currentMethod = paymentMethod;
+        const newMethod = currentMethod === "cash" ? "transfer" : "cash";
+        setPaymentMethod(newMethod);
+        toast.success(
+          newMethod === "cash" ? "💵 Efectivo" : "💳 Transferencia",
+          { duration: 1500 }
+        );
         return;
       }
 
@@ -689,7 +688,7 @@ export default function Ventas() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [cart.length, submitting, handleConfirmSale]);
+  }, [cart.length, submitting, handleConfirmSale, paymentMethod]);
 
   // ─── Loading ───────────────────────────────────────────────
   if (loading) {
