@@ -12,7 +12,6 @@ import { calculateDiscount } from "../../utils/calculateDiscount";
 import { getThumbImage } from "../../lib/cloudinary";
 import { hasAvailableStock, formatVariantName } from "../../utils/variantUtils";
 import { getCategoryColor, getProductInitials } from "../../utils/categoryColors";
-import PageContainer from "../../components/layout/PageContainer";
 import VariantSelectorModal from "../../components/pos/VariantSelectorModal";
 
 function ProductCard({ product, cart, onAddToCart }) {
@@ -152,8 +151,9 @@ function CartPanel({
   onRemoveFromCart,
 }) {
   return (
-    <div className="flex flex-col flex-1 min-h-0 w-full">
-      <div className={`flex items-center justify-between border-b border-border ${
+    <div className="flex flex-col h-full w-full">
+      {/* Header fijo */}
+      <div className={`shrink-0 flex items-center justify-between border-b border-border ${
         variant === "sheet" ? "px-4 py-3.5" : "px-5 py-4"
       }`}>
         <div className="flex items-center gap-2">
@@ -179,56 +179,53 @@ function CartPanel({
         </div>
       </div>
 
-      {/* Zona scrollable en mobile/desktop, fija con scroll interno en tablet */}
-      <div className="flex flex-col flex-1 min-h-0 overflow-y-auto md:overflow-hidden lg:overflow-y-auto bg-white">
-        
-        {/* Cart items list */}
-        <div className="md:flex-1 md:min-h-0 md:overflow-y-auto lg:flex-none lg:overflow-visible">
-          {cart.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <ShoppingCart className="h-10 w-10 text-gray-200" />
-              <p className="mt-3 text-sm text-gray-400">Carrito vacío</p>
-              <p className="text-xs text-gray-300">Buscá productos y agregalos acá</p>
-            </div>
-          ) : (
-            <ul className="divide-y divide-gray-100">
-              {cart.map((item) => (
-                <li key={`${item.productId}-${item.variantId || 'no-variant'}`} className="px-3 py-3 sm:px-5 sm:py-4">
+      {/* Lista de items con scroll interno */}
+      <div className="flex-1 overflow-y-auto min-h-0 bg-white">
+        {cart.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <ShoppingCart className="h-10 w-10 text-gray-200" />
+            <p className="mt-3 text-sm text-gray-400">Carrito vacío</p>
+            <p className="text-xs text-gray-300">Buscá productos y agregalos acá</p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-gray-100">
+            {cart.map((item) => (
+              <li key={`${item.productId}-${item.variantId || 'no-variant'}`} className="px-3 py-3 sm:px-5 sm:py-4">
+                
+                {/* Fila superior: Nombre completo + Botón eliminar */}
+                <div className="flex items-start justify-between gap-2 mb-2">
+                  <h4 className="font-semibold text-slate-800 text-sm leading-snug flex-1">
+                    {item.name}
+                  </h4>
+                  <button
+                    onClick={() => onRemoveFromCart(item.productId, item.variantId)}
+                    className="shrink-0 flex h-7 w-7 items-center justify-center rounded-lg text-gray-300 transition-colors hover:bg-red-50 hover:text-red-500 sm:h-8 sm:w-8"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                  </button>
+                </div>
+
+                {/* Fila inferior: Variante + Precio c/u | Controles + Subtotal */}
+                <div className="flex items-center justify-between gap-2">
                   
-                  {/* Fila superior: Nombre completo + Botón eliminar */}
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <h4 className="font-semibold text-slate-800 text-sm leading-snug flex-1">
-                      {item.name}
-                    </h4>
-                    <button
-                      onClick={() => onRemoveFromCart(item.productId, item.variantId)}
-                      className="shrink-0 flex h-7 w-7 items-center justify-center rounded-lg text-gray-300 transition-colors hover:bg-red-50 hover:text-red-500 sm:h-8 sm:w-8"
-                    >
-                      <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                    </button>
+                  {/* Izquierda: Variante y precio unitario */}
+                  <div className="flex-1 min-w-0">
+                    {item.variantName && (
+                      <p className="text-xs text-primary font-medium truncate">
+                        {item.variantName}
+                      </p>
+                    )}
+                    <p className="text-xs text-gray-400 mt-0.5">
+                      {formatCurrency(item.unitPrice)} c/u
+                    </p>
                   </div>
 
-                  {/* Fila inferior: Variante + Precio c/u | Controles + Subtotal */}
-                  <div className="flex items-center justify-between gap-2">
-                    
-                    {/* Izquierda: Variante y precio unitario */}
-                    <div className="flex-1 min-w-0">
-                      {item.variantName && (
-                        <p className="text-xs text-primary font-medium truncate">
-                          {item.variantName}
-                        </p>
-                      )}
-                      <p className="text-xs text-gray-400 mt-0.5">
-                        {formatCurrency(item.unitPrice)} c/u
-                      </p>
-                    </div>
-
-                    {/* Derecha: Controles de cantidad y subtotal */}
-                    <div className="flex items-center gap-2 sm:gap-3">
-                      <div className="flex items-center gap-0.5 sm:gap-1">
-                        <button
-                          onClick={() => onUpdateQuantity(item.productId, -1, item.variantId)}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 sm:h-8 sm:w-8"
+                  {/* Derecha: Controles de cantidad y subtotal */}
+                  <div className="flex items-center gap-2 sm:gap-3">
+                    <div className="flex items-center gap-0.5 sm:gap-1">
+                      <button
+                        onClick={() => onUpdateQuantity(item.productId, -1, item.variantId)}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 sm:h-8 sm:w-8"
                         >
                           <Minus className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                         </button>
@@ -256,11 +253,11 @@ function CartPanel({
               ))}
             </ul>
           )}
-        </div>
+      </div>
 
-        {/* Controles de venta dentro del scroll (fijos en tablet, scrollables en mobile/desktop) */}
-        {cart.length > 0 && (
-          <div className="shrink-0 border-t border-border bg-white px-4 py-4 space-y-3.5 md:px-5">
+      {/* Zona de cobro fija abajo */}
+      {cart.length > 0 && (
+        <div className="shrink-0 border-t border-border bg-white px-4 py-4 space-y-3.5 md:px-5">
             
             {/* Grid responsive para Cliente y Descuento */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -368,38 +365,33 @@ function CartPanel({
                 <span className="text-lg font-bold text-primary whitespace-nowrap">{formatCurrency(total)}</span>
               </div>
             </div>
+
+            {/* Botón confirmar */}
+            <button
+              onClick={onConfirmSale}
+              disabled={submitting}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-primary-dark active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {submitting ? (
+                <>
+                  <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  Registrando...
+                </>
+              ) : (
+                <>
+                  <Check className="h-5 w-5" />
+                  Confirmar venta — {formatCurrency(total)}
+                  <span className="ml-auto rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-medium">
+                    Enter
+                  </span>
+                </>
+              )}
+            </button>
           </div>
         )}
       </div>
-
-      {/* Botón confirmar — FUERA del área scrollable, siempre visible */}
-      {cart.length > 0 && (
-        <div className="shrink-0 border-t border-border bg-white px-4 pb-4 pt-3 md:px-5">
-          <button
-            onClick={onConfirmSale}
-            disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-primary-dark active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {submitting ? (
-              <>
-                <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                Registrando...
-              </>
-            ) : (
-              <>
-                <Check className="h-5 w-5" />
-                Confirmar venta — {formatCurrency(total)}
-                <span className="ml-auto rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-medium">
-                  Enter
-                </span>
-              </>
-            )}
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
+    );
+  }
 
 export default function Ventas() {
   const { user } = useAuth();
@@ -722,7 +714,7 @@ export default function Ventas() {
   // ─── Loading ───────────────────────────────────────────────
   if (loading) {
     return (
-      <PageContainer title="Ventas" description="Registrar una venta">
+      <div className="mx-auto max-w-7xl">
         <div className="flex flex-col gap-4 md:flex-row">
           <div className="flex-1 space-y-4">
             <div className="h-12 animate-pulse rounded-xl bg-gray-100" />
@@ -739,13 +731,13 @@ export default function Ventas() {
           </div>
           <div className="hidden md:block md:w-80 xl:w-96 h-96 animate-pulse rounded-xl bg-gray-100" />
         </div>
-      </PageContainer>
+      </div>
     );
   }
 
   // ─── Render ────────────────────────────────────────────────
   return (
-    <PageContainer title="Ventas" description="Registrar una venta">
+    <div className="mx-auto max-w-7xl">
       <div className="flex flex-col gap-4 lg:flex-row lg:gap-6">
 
         {/* ── Panel izquierdo: productos ── */}
@@ -953,6 +945,6 @@ export default function Ventas() {
         .scrollbar-none::-webkit-scrollbar { display: none; }
         .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>
-    </PageContainer>
+    </div>
   );
 }
