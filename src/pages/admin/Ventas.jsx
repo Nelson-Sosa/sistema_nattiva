@@ -71,8 +71,8 @@ function ProductCard({ product, cart, onAddToCart }) {
             />
           </div>
         ) : (
-          <div className={`h-12 w-12 shrink-0 self-center flex items-center justify-center rounded-lg border-2 ${categoryColors.bg} ${categoryColors.text} ${categoryColors.border}`}>
-            <span className="text-sm font-bold">
+          <div className={`h-20 w-20 shrink-0 self-center flex items-center justify-center rounded-lg border-2 ${categoryColors.bg} ${categoryColors.text} ${categoryColors.border}`}>
+            <span className="text-lg font-bold">
               {initials}
             </span>
           </div>
