@@ -8,6 +8,7 @@ import {
   where,
   addDoc,
   updateDoc,
+  deleteDoc,
   serverTimestamp,
 } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
@@ -90,6 +91,11 @@ export async function updateClient(id, data, userId) {
 
   clientsCache.invalidate();
   return { id };
+}
+
+export async function deleteClient(id) {
+  await deleteDoc(doc(db, CLIENTS_COLLECTION, id));
+  clientsCache.invalidate();
 }
 
 export async function getClients({ forceRefresh = false } = {}) {

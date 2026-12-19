@@ -42,6 +42,9 @@ export default function Clients() {
   const [editingClient, setEditingClient] = useState(null);
   const [modalLoading, setModalLoading] = useState(false);
 
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
   async function loadClients() {
     setLoading(true);
     try {
@@ -190,6 +193,7 @@ export default function Clients() {
                         client={client}
                         onView={handleViewDetail}
                         onEdit={openEditModal}
+                        onDelete={setDeleteTarget}
                       />
                     ))}
                   </div>
@@ -200,6 +204,7 @@ export default function Clients() {
                   <ClientTable
                     clients={paginated}
                     onEdit={openEditModal}
+                    onDelete={setDeleteTarget}
                   />
                 </div>
 
@@ -237,6 +242,56 @@ export default function Clients() {
           onCancel={closeModal}
           loading={modalLoading}
         />
+      </ClientModal>
+
+      <ClientModal
+        open={!!deleteTarget}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        title="Eliminar cliente"
+      >
+        {deleteTarget && (
+          <div className="space-y-4">
+            <p className="text-sm text-gray-600">
+              ¿Seguro que querés eliminar a{" "}
+              <span className="font-semibold text-gray-900">{deleteTarget.name}</span>?
+            </p>
+            {(deleteTarget.orderCount || 0) > 0 && (
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                Este cliente tiene {deleteTarget.orderCount} compra{deleteTarget.orderCount !== 1 ? "s" : ""} registrada{deleteTarget.orderCount !== 1 ? "s" : ""}. Sus ventas anteriores seguirán en el historial, pero dejará de aparecer en la lista de clientes.
+              </p>
+            )}
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+                className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={async () => {
+                  setDeleting(true);
+                  try {
+                    await clientService.deleteClient(deleteTarget.id);
+                    setClients((prev) => prev.filter((c) => c.id !== deleteTarget.id));
+                    toast.success("Cliente eliminado");
+                    setDeleteTarget(null);
+                  } catch {
+                    toast.error("Error al eliminar el cliente");
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+                className="rounded-lg bg-danger px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {deleting ? "Eliminando..." : "Sí, eliminar"}
+              </button>
+            </div>
+          </div>
+        )}
       </ClientModal>
     </PageContainer>
   );

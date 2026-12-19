@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   Search,
   X,
@@ -38,6 +38,22 @@ function formatDate(timestamp) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function formatDateParts(timestamp) {
+  if (!timestamp) return { date: "—", time: "" };
+  const d = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
+  return {
+    date: d.toLocaleDateString("es-PY", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    }),
+    time: d.toLocaleTimeString("es-PY", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+  };
 }
 
 function formatDateShort(timestamp) {
@@ -330,9 +346,21 @@ export default function Historial() {
     setClientFilter("");
   }
 
+  const paginatedOrders = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return orders.slice(start, start + PAGE_SIZE);
+  }, [orders, page]);
+
+  const canGoNext = orders.length > page * PAGE_SIZE || hasMore;
+
   function handleNextPage() {
-    if (hasMore && lastDoc) {
-      setPage((p) => p + 1);
+    const nextPage = page + 1;
+    if (orders.length > (nextPage - 1) * PAGE_SIZE) {
+      setPage(nextPage);
+      return;
+    }
+    if (hasMore && lastDoc && !loading) {
+      setPage(nextPage);
       loadOrders(false, lastDoc);
     }
   }
@@ -495,68 +523,75 @@ export default function Historial() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-border bg-gray-50/50">
-                  <th className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                <tr className="border-b border-border bg-gray-50/80">
+                  <th className="whitespace-nowrap px-3 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
                     Fecha
                   </th>
-                  <th className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                  <th className="whitespace-nowrap px-3 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
                     Productos
                   </th>
-                  <th className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                  <th className="whitespace-nowrap px-3 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
                     Cliente
                   </th>
-                  <th className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                  <th className="whitespace-nowrap px-3 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
                     Pago
                   </th>
-                  <th className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    Descuento
-                  </th>
-                  <th className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                  <th className="whitespace-nowrap px-3 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
                     Total
                   </th>
-                  <th className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                  <th className="whitespace-nowrap px-3 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
                     Estado
                   </th>
-                  <th className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                  <th className="sticky right-0 z-10 whitespace-nowrap bg-gray-50 px-3 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)]">
                     Acciones
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {orders.map((order) => {
+                {paginatedOrders.map((order) => {
                   const isCancelled = (order.status || "completed") === "cancelled";
+                  const { date, time } = formatDateParts(order.createdAt);
                   return (
                     <tr
                       key={order.id}
-                      className="transition-colors hover:bg-gray-50/50"
+                      onClick={() => setSelectedOrder(order)}
+                      className="group cursor-pointer transition-colors hover:bg-slate-50"
                     >
-                      <td className="whitespace-nowrap px-4 py-3 text-gray-800">
-                        {formatDate(order.createdAt)}
+                      <td className="whitespace-nowrap px-3 py-2.5 text-gray-800">
+                        <div className="text-xs font-medium text-gray-800">{date}</div>
+                        {time && <div className="text-[11px] text-gray-400">{time}</div>}
                       </td>
-                      <td className="max-w-[200px] truncate px-4 py-3 text-gray-800" title={order.items?.map((i) => i.name).join(", ")}>
+                      <td className="max-w-[170px] truncate px-3 py-2.5 text-gray-800" title={order.items?.map((i) => i.name).join(", ")}>
                         {productsSummary(order.items)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-gray-600">
+                      <td className="max-w-[140px] truncate whitespace-nowrap px-3 py-2.5 text-gray-600">
                         {order.clientName || (
                           <span className="text-gray-400">Cliente general</span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                      <td className="whitespace-nowrap px-3 py-2.5">
                         <PaymentBadge method={order.paymentMethod} />
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-gray-800">
-                        {order.discount > 0 ? formatCurrency(order.discount) : <span className="text-gray-400">—</span>}
+                      <td className="whitespace-nowrap px-3 py-2.5">
+                        <div className="font-semibold text-gray-900">
+                          {formatCurrency(order.total)}
+                        </div>
+                        {order.discount > 0 && (
+                          <div className="text-[11px] text-emerald-600">
+                            Desc: -{formatCurrency(order.discount)}
+                          </div>
+                        )}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-semibold text-gray-900">
-                        {formatCurrency(order.total)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                      <td className="whitespace-nowrap px-3 py-2.5">
                         <StatusBadge status={order.status} />
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <div className="flex items-center gap-1">
+                      <td className="sticky right-0 z-10 whitespace-nowrap bg-white px-3 py-2.5 text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)] transition-colors group-hover:bg-slate-50">
+                        <div className="inline-flex items-center justify-end gap-1">
                           <button
-                            onClick={() => setSelectedOrder(order)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedOrder(order);
+                            }}
                             className="rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-primary-light hover:text-primary"
                             title="Ver detalle"
                           >
@@ -564,7 +599,10 @@ export default function Historial() {
                           </button>
                           {!isCancelled && (
                             <button
-                              onClick={() => setCancelTarget(order)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setCancelTarget(order);
+                              }}
                               className="rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-danger/10 hover:text-danger"
                               title="Anular venta"
                             >
@@ -598,7 +636,7 @@ export default function Historial() {
               </button>
               <button
                 onClick={handleNextPage}
-                disabled={!hasMore}
+                disabled={!canGoNext || loading}
                 className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Siguiente
@@ -623,7 +661,7 @@ export default function Historial() {
           />
         ) : (
           <>
-            {orders.map((order) => {
+            {paginatedOrders.map((order) => {
               const isCancelled = (order.status || "completed") === "cancelled";
               return (
                 <div
@@ -699,7 +737,7 @@ export default function Historial() {
                 </button>
                 <button
                   onClick={handleNextPage}
-                  disabled={!hasMore}
+                  disabled={!canGoNext || loading}
                   className="flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed sm:px-3 sm:text-sm"
                 >
                   <span className="hidden sm:inline">Siguiente</span>

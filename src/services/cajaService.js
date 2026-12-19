@@ -246,9 +246,12 @@ export async function closeCashSession(sessionId, { countedCash, observation, us
     expectedCash: summary.expectedCash,
     difference,
     cashSalesTotal: summary.cashSalesTotal,
+    cashOrdersCount: summary.cashOrdersCount,
     transferTotal: summary.transferSalesTotal,
+    transferOrdersCount: summary.transferOrdersCount,
     totalSales: summary.totalSales,
     cashExpensesTotal: summary.cashExpensesTotal,
+    cashExpensesCount: summary.cashExpensesCount,
     extraIncomeTotal: summary.extraIncomeTotal,
     observation: (observation || "").trim() || null,
   });
@@ -261,14 +264,15 @@ export async function closeCashSession(sessionId, { countedCash, observation, us
 }
 
 /**
- * Obtiene el historial de sesiones de caja (cerradas o pendientes de cierre).
+ * Obtiene el historial de sesiones de caja (abiertas, pendientes o cerradas).
+ * Si limitCount es null o <= 0, devuelve todo el historial ordenado por apertura descendente.
  */
 export async function getCashHistory(limitCount = 30) {
-  const q = query(
-    collection(db, CASH_SESSIONS_COLLECTION),
-    orderBy("openedAt", "desc"),
-    limit(limitCount),
-  );
+  const constraints = [orderBy("openedAt", "desc")];
+  if (limitCount && limitCount > 0) {
+    constraints.push(limit(limitCount));
+  }
+  const q = query(collection(db, CASH_SESSIONS_COLLECTION), ...constraints);
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
