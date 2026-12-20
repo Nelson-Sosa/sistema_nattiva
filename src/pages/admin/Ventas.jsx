@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, Plus, Minus, Trash2, ShoppingCart, CreditCard, Banknote, Check, X, Package, Tag, AlertTriangle, TrendingUp, Wallet } from "lucide-react";
+import { Search, Plus, Minus, Trash2, ShoppingCart, CreditCard, Banknote, Check, X, Package, Tag, AlertTriangle, TrendingUp, Wallet, ChevronLeft, ChevronRight } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
 import { useProducts } from "../../hooks/useProducts";
@@ -406,6 +406,8 @@ export default function Ventas() {
   const searchRef = useRef(null);
   const sheetRef = useRef(null);
   const desktopCartRef = useRef(null);
+  const categoryScrollRef = useRef(null);
+  const categoryBtnRefs = useRef({});
 
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState([]);
@@ -419,6 +421,8 @@ export default function Ventas() {
   const [categories, setCategories] = useState([]);
   const [activeCategory, setActiveCategory] = useState("all");
   const [visibleCount, setVisibleCount] = useState(36);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
   const [variantModalProduct, setVariantModalProduct] = useState(null);
   const [salesStats, setSalesStats] = useState({});
   const [loadingStats, setLoadingStats] = useState(false);
@@ -488,6 +492,40 @@ export default function Ventas() {
       sheetRef.current.scrollTop = 0;
     }
   }, [cartOpen]);
+
+  const activeCategories = useMemo(() => {
+    const activeCatIds = new Set(
+      products
+        .filter((p) => p.status === "active" && p.categoryId)
+        .map((p) => p.categoryId),
+    );
+    return categories.filter((cat) => activeCatIds.has(cat.id));
+  }, [categories, products]);
+
+  const categoryTabs = useMemo(
+    () => ["all", "best-sellers", ...activeCategories.map((c) => c.id)],
+    [activeCategories],
+  );
+
+  const updateCategoryScrollButtons = useCallback(() => {
+    const el = categoryScrollRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    updateCategoryScrollButtons();
+    window.addEventListener("resize", updateCategoryScrollButtons);
+    return () => window.removeEventListener("resize", updateCategoryScrollButtons);
+  }, [activeCategories.length, updateCategoryScrollButtons]);
+
+  useEffect(() => {
+    const btn = categoryBtnRefs.current[activeCategory];
+    if (btn) {
+      btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  }, [activeCategory]);
 
   const filteredProducts = useMemo(() => {
     let result = products.filter((p) => p.status === "active");
@@ -734,6 +772,28 @@ export default function Ventas() {
         return;
       }
 
+      // Flechas izquierda / derecha: mover selección de categoría sin mouse
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        const target = e.target;
+        const isEditingText =
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          (target.tagName === "INPUT" && (target.value || "").length > 0);
+
+        if (!isEditingText && !variantModalProduct && !cartOpen && categoryTabs.length > 0) {
+          e.preventDefault();
+          const currentIdx = categoryTabs.indexOf(activeCategory);
+          const safeIdx = currentIdx === -1 ? 0 : currentIdx;
+          const nextIdx =
+            e.key === "ArrowRight"
+              ? (safeIdx + 1) % categoryTabs.length
+              : (safeIdx - 1 + categoryTabs.length) % categoryTabs.length;
+          setActiveCategory(categoryTabs[nextIdx]);
+          setVisibleCount(36);
+          return;
+        }
+      }
+
       // Enter: Confirmar venta (solo si hay productos en el carrito)
       if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.altKey) {
         // Verificar que no estemos en un input de texto o textarea
@@ -756,7 +816,7 @@ export default function Ventas() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [cart.length, submitting, handleConfirmSale, paymentMethod]);
+  }, [cart.length, submitting, handleConfirmSale, paymentMethod, categoryTabs, activeCategory, variantModalProduct, cartOpen]);
 
   // ─── Loading ───────────────────────────────────────────────
   if (loading || loadingCash) {
@@ -845,59 +905,100 @@ export default function Ventas() {
               </span>
             </div>
 
-            {/* Chips de categoría */}
-            {categories.length > 0 && (
-              <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                <button
-                  onClick={() => {
-                    setActiveCategory("all");
-                    setVisibleCount(36);
-                  }}
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap sm:px-3.5 sm:py-1.5 ${
-                    activeCategory === "all"
-                      ? "bg-primary-light text-primary border border-primary/30"
-                      : "bg-white border border-gray-200 text-gray-600 hover:border-primary/40 hover:text-primary"
-                  }`}
-                >
-                  Todos
-                </button>
-                
-                {/* Chip Más vendidos */}
-                <button
-                  onClick={() => {
-                    setActiveCategory("best-sellers");
-                    setVisibleCount(36);
-                  }}
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap sm:px-3.5 sm:py-1.5 ${
-                    activeCategory === "best-sellers"
-                      ? "bg-amber-50 text-amber-700 border border-amber-300"
-                      : "bg-white border border-gray-200 text-gray-600 hover:border-amber-300 hover:text-amber-600"
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-1">
-                    ★ Más vendidos
-                    {loadingStats && (
-                      <span className="h-3 w-3 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />
-                    )}
-                  </span>
-                </button>
-
-                {categories.map((cat) => (
+            {/* Chips de categoría con botones ‹ › en PC */}
+            {activeCategories.length > 0 && (
+              <div className="relative flex items-center gap-1.5">
+                {canScrollLeft && (
                   <button
-                    key={cat.id}
+                    type="button"
+                    onClick={() =>
+                      categoryScrollRef.current?.scrollBy({ left: -220, behavior: "smooth" })
+                    }
+                    aria-label="Desplazar categorías a la izquierda"
+                    className="hidden sm:flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm transition-colors hover:border-primary/40 hover:text-primary"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                )}
+
+                <div
+                  ref={categoryScrollRef}
+                  onScroll={updateCategoryScrollButtons}
+                  className="flex flex-1 gap-1.5 overflow-x-auto pb-1 scrollbar-none scroll-smooth"
+                >
+                  <button
+                    ref={(el) => {
+                      categoryBtnRefs.current["all"] = el;
+                    }}
                     onClick={() => {
-                      setActiveCategory(cat.id);
+                      setActiveCategory("all");
                       setVisibleCount(36);
                     }}
                     className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap sm:px-3.5 sm:py-1.5 ${
-                      activeCategory === cat.id
-                        ? "bg-primary text-white"
+                      activeCategory === "all"
+                        ? "bg-primary-light text-primary border border-primary/30"
                         : "bg-white border border-gray-200 text-gray-600 hover:border-primary/40 hover:text-primary"
                     }`}
                   >
-                    {cat.name}
+                    Todos
                   </button>
-                ))}
+                  
+                  {/* Chip Más vendidos */}
+                  <button
+                    ref={(el) => {
+                      categoryBtnRefs.current["best-sellers"] = el;
+                    }}
+                    onClick={() => {
+                      setActiveCategory("best-sellers");
+                      setVisibleCount(36);
+                    }}
+                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap sm:px-3.5 sm:py-1.5 ${
+                      activeCategory === "best-sellers"
+                        ? "bg-amber-50 text-amber-700 border border-amber-300"
+                        : "bg-white border border-gray-200 text-gray-600 hover:border-amber-300 hover:text-amber-600"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      ★ Más vendidos
+                      {loadingStats && (
+                        <span className="h-3 w-3 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />
+                      )}
+                    </span>
+                  </button>
+
+                  {activeCategories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      ref={(el) => {
+                        categoryBtnRefs.current[cat.id] = el;
+                      }}
+                      onClick={() => {
+                        setActiveCategory(cat.id);
+                        setVisibleCount(36);
+                      }}
+                      className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap sm:px-3.5 sm:py-1.5 ${
+                        activeCategory === cat.id
+                          ? "bg-primary text-white"
+                          : "bg-white border border-gray-200 text-gray-600 hover:border-primary/40 hover:text-primary"
+                      }`}
+                    >
+                      {cat.name}
+                    </button>
+                  ))}
+                </div>
+
+                {canScrollRight && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      categoryScrollRef.current?.scrollBy({ left: 220, behavior: "smooth" })
+                    }
+                    aria-label="Desplazar categorías a la derecha"
+                    className="hidden sm:flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm transition-colors hover:border-primary/40 hover:text-primary"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             )}
           </div>
