@@ -140,9 +140,12 @@ export default function Products() {
     } catch (err) {
       if (err instanceof ValidationError) {
         toast.error("Corrige los errores en el formulario");
+      } else if (err.message === "DUPLICATE_PRODUCT") {
+        toast.error("Ya existe un producto registrado con ese nombre en esta categoría");
       } else if (err.message === "DUPLICATE_SKU") {
-        toast.error("Ya existe un producto con ese SKU");
+        toast.error("Ya existe un producto registrado con ese SKU");
       } else {
+        console.error("Error al guardar producto:", err);
         toast.error("Ocurrió un error al guardar el producto");
       }
     } finally {
