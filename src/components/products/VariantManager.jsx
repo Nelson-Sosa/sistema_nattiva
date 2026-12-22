@@ -99,60 +99,6 @@ export default function VariantManager({
     ));
   }
 
-  function handleQuickAdd() {
-    // Agregar todas las combinaciones de talles y colores seleccionados
-    if (!newVariant.size && !newVariant.color) {
-      alert("Selecciona al menos un talle o un color");
-      return;
-    }
-
-    const sizesToAdd = newVariant.size ? [newVariant.size.trim().toUpperCase()] : SIZES;
-    const colorsToAdd = newVariant.color ? [newVariant.color.trim()] : COLORS.map(c => c.name);
-    const newVariants = [];
-
-    sizesToAdd.forEach(size => {
-      colorsToAdd.forEach(color => {
-        // Verificar si ya existe
-        const exists = variants.some(
-          v => v.size.toUpperCase() === size.toUpperCase() && 
-               v.color.toLowerCase() === color.toLowerCase()
-        );
-        if (!exists) {
-          const sku = generateVariantSku(baseSku, size, color);
-          
-          // Buscar hex del color
-          const colorData = COLORS.find(
-            c => c.name.toLowerCase() === color.toLowerCase()
-          );
-          const colorHex = colorData?.hex || "#6B7280";
-          
-          newVariants.push({
-            id: `${Date.now()}-${size}-${color}`,
-            size: size.toUpperCase(),
-            color: color,
-            colorHex: colorHex,
-            stock: Number(newVariant.stock) || 0,
-            sku
-          });
-        }
-      });
-    });
-
-    if (newVariants.length === 0) {
-      alert("Todas las combinaciones ya existen");
-      return;
-    }
-
-    onChange([...variants, ...newVariants]);
-
-    // Reset
-    setNewVariant({
-      size: "",
-      color: "",
-      stock: "0"
-    });
-  }
-
   const totalStock = variants.reduce((sum, v) => sum + (v.stock || 0), 0);
 
   return (
@@ -241,7 +187,7 @@ export default function VariantManager({
           </div>
         </div>
 
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3">
           <button
             type="button"
             onClick={handleAddVariant}
@@ -251,20 +197,7 @@ export default function VariantManager({
             <Plus className="h-3.5 w-3.5" />
             Agregar variante
           </button>
-          
-          <button
-            type="button"
-            onClick={handleQuickAdd}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-50"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Agregar múltiples
-          </button>
         </div>
-
-        <p className="mt-2 text-xs text-gray-500">
-          💡 Tip: Dejá los campos vacíos y usá "Agregar múltiples" para crear todas las combinaciones
-        </p>
       </div>
 
       {/* Tabla de variantes */}
