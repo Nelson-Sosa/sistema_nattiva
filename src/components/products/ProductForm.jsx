@@ -23,6 +23,8 @@ function buildInitial(initialData) {
       sku: "",
       purchasePrice: "",
       salePrice: "",
+      salePriceMode: "manual", // "manual" o "percentage"
+      profitMargin: "",
       hasVariants: false,
       stock: "0",
       minimumStock: "0",
@@ -38,6 +40,8 @@ function buildInitial(initialData) {
     sku: initialData.sku || "",
     purchasePrice: initialData.purchasePrice?.toString() || "",
     salePrice: initialData.salePrice?.toString() || "",
+    salePriceMode: "manual",
+    profitMargin: "",
     hasVariants: initialData.hasVariants || false,
     stock: initialData.stock?.toString() || "0",
     minimumStock: initialData.minimumStock?.toString() || "0",
@@ -63,6 +67,23 @@ export default function ProductForm({ initialData, categories, onSubmit, onCance
 
   function handleChange(field, value) {
     const next = { ...form, [field]: value };
+    
+    // Si cambia el precio de compra y está en modo porcentaje, recalcular precio de venta
+    if (field === "purchasePrice" && form.salePriceMode === "percentage" && form.profitMargin) {
+      const purchasePrice = parseFloat(value) || 0;
+      const margin = parseFloat(form.profitMargin) || 0;
+      const calculatedSalePrice = purchasePrice + (purchasePrice * margin / 100);
+      next.salePrice = calculatedSalePrice > 0 ? calculatedSalePrice.toFixed(2) : "";
+    }
+    
+    // Si cambia el margen de ganancia, recalcular precio de venta
+    if (field === "profitMargin" && form.salePriceMode === "percentage") {
+      const purchasePrice = parseFloat(form.purchasePrice) || 0;
+      const margin = parseFloat(value) || 0;
+      const calculatedSalePrice = purchasePrice + (purchasePrice * margin / 100);
+      next.salePrice = calculatedSalePrice > 0 ? calculatedSalePrice.toFixed(2) : "";
+    }
+    
     setForm(next);
     if (touched[field]) validateField(field, value);
   }
@@ -291,26 +312,95 @@ export default function ProductForm({ initialData, categories, onSubmit, onCance
               />
               {errors.purchasePrice && <p className="mt-1 text-xs text-red-500">{errors.purchasePrice}</p>}
             </div>
+            
             <div>
-              <label htmlFor="prod-sale" className="block text-sm font-medium text-gray-700">
+              <label className="block text-sm font-medium text-gray-700 mb-3">
                 Precio de venta <span className="text-danger">*</span>
               </label>
-              <input
-                id="prod-sale"
-                type="number"
-                min="0.01"
-                step="0.01"
-                value={form.salePrice}
-                onChange={(e) => handleChange("salePrice", e.target.value)}
-                onBlur={() => handleBlur("salePrice")}
-                className={`mt-1 block w-full rounded-lg border px-4 py-2.5 text-sm text-gray-800 transition-colors focus:outline-none focus:ring-2 ${
-                  errors.salePrice
-                    ? "border-red-300 focus:border-red-400 focus:ring-red/20"
-                    : "border-gray-200 focus:border-primary focus:ring-primary/20"
-                }`}
-                placeholder="0.00"
-              />
-              {errors.salePrice && <p className="mt-1 text-xs text-red-500">{errors.salePrice}</p>}
+              
+              {/* Modo: Manual o Porcentaje */}
+              <div className="space-y-3">
+                {/* Opción: Ingreso Manual */}
+                <label className="flex items-start gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="salePriceMode"
+                    value="manual"
+                    checked={form.salePriceMode === "manual"}
+                    onChange={(e) => {
+                      handleChange("salePriceMode", e.target.value);
+                      handleChange("profitMargin", "");
+                    }}
+                    className="mt-0.5 h-4 w-4 border-gray-300 text-primary focus:ring-2 focus:ring-primary/20"
+                  />
+                  <div className="flex-1">
+                    <span className="text-sm font-medium text-gray-700">Ingreso manual</span>
+                    <input
+                      id="prod-sale"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={form.salePrice}
+                      onChange={(e) => handleChange("salePrice", e.target.value)}
+                      onBlur={() => handleBlur("salePrice")}
+                      disabled={form.salePriceMode === "percentage"}
+                      className={`mt-1.5 block w-full rounded-lg border px-4 py-2.5 text-sm text-gray-800 transition-colors focus:outline-none focus:ring-2 ${
+                        form.salePriceMode === "percentage"
+                          ? "bg-gray-50 cursor-not-allowed text-gray-500"
+                          : errors.salePrice
+                          ? "border-red-300 focus:border-red-400 focus:ring-red/20"
+                          : "border-gray-200 focus:border-primary focus:ring-primary/20"
+                      }`}
+                      placeholder="0.00"
+                    />
+                  </div>
+                </label>
+
+                {/* Opción: Calcular con Porcentaje */}
+                <label className="flex items-start gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="salePriceMode"
+                    value="percentage"
+                    checked={form.salePriceMode === "percentage"}
+                    onChange={(e) => handleChange("salePriceMode", e.target.value)}
+                    className="mt-0.5 h-4 w-4 border-gray-300 text-primary focus:ring-2 focus:ring-primary/20"
+                  />
+                  <div className="flex-1">
+                    <span className="text-sm font-medium text-gray-700">Calcular con margen de ganancia (%)</span>
+                    <div className="relative mt-1.5">
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={form.profitMargin}
+                        onChange={(e) => handleChange("profitMargin", e.target.value)}
+                        disabled={form.salePriceMode === "manual"}
+                        className={`block w-full rounded-lg border px-4 py-2.5 pr-12 text-sm text-gray-800 transition-colors focus:outline-none focus:ring-2 ${
+                          form.salePriceMode === "manual"
+                            ? "bg-gray-50 cursor-not-allowed text-gray-500"
+                            : "border-gray-200 focus:border-primary focus:ring-primary/20"
+                        }`}
+                        placeholder="Ej: 30"
+                      />
+                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-gray-400">
+                        %
+                      </span>
+                    </div>
+                    {form.salePriceMode === "percentage" && form.purchasePrice && form.profitMargin && (
+                      <div className="mt-2 rounded-lg bg-emerald-50 px-3 py-2">
+                        <p className="text-xs text-emerald-700">
+                          💡 <strong>Precio sugerido:</strong> {parseFloat(form.salePrice || 0).toLocaleString('es-PY')} Gs
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </label>
+              </div>
+              
+              {errors.salePrice && form.salePriceMode === "manual" && (
+                <p className="mt-1 text-xs text-red-500">{errors.salePrice}</p>
+              )}
             </div>
           </div>
 
