@@ -4,6 +4,7 @@ import {
   Eye,
   Trash2,
   Search,
+  Package,
 } from "lucide-react";
 import ProductStatusBadge from "./ProductStatusBadge";
 import StockBadge from "./StockBadge";
@@ -11,7 +12,7 @@ import CategoryPlaceholder from "../ui/CategoryPlaceholder";
 import { getThumbImage } from "../../lib/cloudinary";
 import { formatCurrency } from "../../utils/formatCurrency";
 
-export default function ProductCard({ product, onEdit, onToggleStatus, onDelete, onViewDetail }) {
+export default function ProductCard({ product, onEdit, onToggleStatus, onDelete, onViewDetail, onEditStock }) {
   const mainImage = getThumbImage(product.images?.[0], 80);
   const isLowStock = product.stock <= product.minimumStock && product.stock > 0;
   const isOutOfStock = product.stock <= 0;
@@ -71,6 +72,13 @@ export default function ProductCard({ product, onEdit, onToggleStatus, onDelete,
         >
           <Search className="h-3.5 w-3.5" />
           Detalle
+        </button>
+        <button
+          onClick={() => onEditStock(product)}
+          className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-500 transition-colors hover:bg-purple-50 hover:text-purple-600"
+        >
+          <Package className="h-3.5 w-3.5" />
+          Stock
         </button>
         <button
           onClick={() => onEdit(product)}

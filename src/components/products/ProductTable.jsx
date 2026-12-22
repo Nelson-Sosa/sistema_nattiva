@@ -1,4 +1,4 @@
-import { Pencil, EyeOff, Eye, Trash2, Search, Tag } from "lucide-react";
+import { Pencil, EyeOff, Eye, Trash2, Search, Tag, Package } from "lucide-react";
 import ProductStatusBadge from "./ProductStatusBadge";
 import StockBadge from "./StockBadge";
 import { getThumbImage } from "../../lib/cloudinary";
@@ -6,7 +6,7 @@ import { formatCurrency } from "../../utils/formatCurrency";
 import { calculateTotalStock } from "../../utils/variantUtils";
 import { getCategoryColor, getProductInitials } from "../../utils/categoryColors";
 
-export default function ProductTable({ products, onEdit, onToggleStatus, onDelete, onViewDetail }) {
+export default function ProductTable({ products, onEdit, onToggleStatus, onDelete, onViewDetail, onEditStock }) {
   return (
     <div className="overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-border">
       <table className="w-full text-left text-sm">
@@ -122,6 +122,13 @@ export default function ProductTable({ products, onEdit, onToggleStatus, onDelet
                       title="Ver detalle"
                     >
                       <Search className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => onEditStock(prod)}
+                      className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-purple-50 hover:text-purple-600"
+                      title="Editar stock"
+                    >
+                      <Package className="h-4 w-4" />
                     </button>
                     <button
                       onClick={() => onEdit(prod)}

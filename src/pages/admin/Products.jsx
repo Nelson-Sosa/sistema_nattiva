@@ -22,6 +22,7 @@ import {
   ProductSearch,
   DeleteProductDialog,
   EmptyProducts,
+  EditStockModal,
 } from "../../components/products";
 
 export default function Products() {
@@ -46,6 +47,9 @@ export default function Products() {
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+
+  const [editStockTarget, setEditStockTarget] = useState(null);
+  const [editStockLoading, setEditStockLoading] = useState(false);
 
   useEffect(() => {
     getCategories().then(setCategories).catch(() => {});
@@ -191,6 +195,50 @@ export default function Products() {
     }
   }
 
+  function openEditStockModal(prod) {
+    setEditStockTarget(prod);
+  }
+
+  async function handleEditStock(data) {
+    if (!editStockTarget) return;
+    setEditStockLoading(true);
+    
+    try {
+      if (editStockTarget.hasVariants) {
+        // Actualizar stock de variantes
+        await productService.updateStock(
+          editStockTarget.id,
+          null,
+          data.variants,
+          user.uid
+        );
+      } else {
+        // Actualizar stock general
+        await productService.updateStock(
+          editStockTarget.id,
+          data.stock,
+          null,
+          user.uid
+        );
+      }
+      
+      toast.success("Stock actualizado correctamente");
+      setEditStockTarget(null);
+      reload();
+    } catch (err) {
+      console.error("Error al actualizar stock:", err);
+      if (err.message === "PRODUCT_NOT_FOUND") {
+        toast.error("Producto no encontrado");
+      } else if (err.message === "NEGATIVE_STOCK") {
+        toast.error("El stock no puede ser negativo");
+      } else {
+        toast.error("Ocurrió un error al actualizar el stock");
+      }
+    } finally {
+      setEditStockLoading(false);
+    }
+  }
+
   if (!isAdmin) {
     return (
       <PageContainer title="Productos">
@@ -272,6 +320,7 @@ export default function Products() {
                         product={prod}
                         onViewDetail={handleViewDetail}
                         onEdit={openEditModal}
+                        onEditStock={openEditStockModal}
                         onToggleStatus={handleToggleStatus}
                         onDelete={confirmDelete}
                       />
@@ -284,6 +333,7 @@ export default function Products() {
                     products={filtered}
                     onViewDetail={handleViewDetail}
                     onEdit={openEditModal}
+                    onEditStock={openEditStockModal}
                     onToggleStatus={handleToggleStatus}
                     onDelete={confirmDelete}
                   />
@@ -333,6 +383,15 @@ export default function Products() {
         onCancel={() => setDeleteTarget(null)}
         loading={deleteLoading}
       />
+
+      {editStockTarget && (
+        <EditStockModal
+          product={editStockTarget}
+          onConfirm={handleEditStock}
+          onCancel={() => setEditStockTarget(null)}
+          loading={editStockLoading}
+        />
+      )}
     </PageContainer>
   );
 }

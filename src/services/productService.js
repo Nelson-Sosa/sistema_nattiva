@@ -307,6 +307,51 @@ async function checkSkuExists(sku, excludeId) {
   return true;
 }
 
+/**
+ * Actualizar stock de un producto (con o sin variantes)
+ * @param {string} productId - ID del producto
+ * @param {number|null} newStock - Nuevo stock general (para productos sin variantes)
+ * @param {Array|null} updatedVariants - Array de variantes actualizadas (para productos con variantes)
+ * @param {string} userId - ID del usuario que realiza la actualización
+ */
+export async function updateStock(productId, newStock, updatedVariants, userId) {
+  const productRef = doc(db, COLLECTION, productId);
+
+  await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(productRef);
+    if (!snap.exists()) throw new Error("PRODUCT_NOT_FOUND");
+
+    const productData = snap.data();
+
+    // Si el producto tiene variantes
+    if (productData.hasVariants && updatedVariants) {
+      // Calcular stock total sumando todas las variantes
+      const totalStock = updatedVariants.reduce((sum, v) => sum + (v.stock || 0), 0);
+
+      transaction.update(productRef, {
+        variants: updatedVariants,
+        stock: totalStock,
+        updatedAt: serverTimestamp(),
+        updatedBy: userId,
+      });
+    } else {
+      // Producto sin variantes: actualizar stock general
+      if (newStock === null || newStock === undefined) {
+        throw new Error("INVALID_STOCK");
+      }
+      if (newStock < 0) {
+        throw new Error("NEGATIVE_STOCK");
+      }
+
+      transaction.update(productRef, {
+        stock: newStock,
+        updatedAt: serverTimestamp(),
+        updatedBy: userId,
+      });
+    }
+  });
+}
+
 export class ValidationError extends Error {
   constructor(errors) {
     super("VALIDATION_ERROR");
