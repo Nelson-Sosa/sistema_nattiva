@@ -331,47 +331,65 @@ export async function cancelOrder(orderId, userId) {
     // ── Writes ───────────────────────────────────────────────────────────
     // Restore physical stock for each item (con soporte para variantes)
     const validItems = (order.items || []).filter((item) => item.productId);
-    for (let i = 0; i < productRefs.length; i++) {
-      if (!productSnaps[i].exists()) continue;
+    
+    // Agrupar items por productId para evitar múltiples updates al mismo documento
+    const itemsByProduct = validItems.reduce((acc, item, index) => {
+      if (!acc[item.productId]) {
+        acc[item.productId] = {
+          items: [],
+          snapIndex: index
+        };
+      }
+      acc[item.productId].items.push(item);
+      return acc;
+    }, {});
+
+    // Procesar cada producto único una sola vez
+    Object.entries(itemsByProduct).forEach(([productId, { items: productItems, snapIndex }]) => {
+      const snap = productSnaps[snapIndex];
+      if (!snap.exists()) return;
       
-      const productData = productSnaps[i].data();
-      const item = validItems[i];
-      const ref = productRefs[i];
-      
-      // Si el producto tiene variantes, restaurar stock de la variante específica
-      if (productData.hasVariants && productData.variants && item.variantId) {
-        const variants = productData.variants || [];
-        const variantIndex = variants.findIndex(v => v.id === item.variantId);
+      const productData = snap.data();
+      const ref = productRefs[snapIndex];
+
+      // Si el producto tiene variantes, restaurar stock de TODAS las variantes afectadas
+      if (productData.hasVariants && productData.variants) {
+        const updatedVariants = productData.variants.map(variant => {
+          // Buscar todos los items que afectan a esta variante
+          const matchingItems = productItems.filter(item => item.variantId === variant.id);
+          
+          if (matchingItems.length > 0) {
+            // Sumar las cantidades de todos los items que afectan esta variante
+            const totalQuantityToRestore = matchingItems.reduce((sum, item) => sum + (item.quantity || 0), 0);
+            
+            return {
+              ...variant,
+              stock: (variant.stock || 0) + totalQuantityToRestore
+            };
+          }
+          return variant;
+        });
         
-        if (variantIndex !== -1) {
-          // Crear copia del array de variantes
-          const updatedVariants = [...variants];
-          
-          // Restaurar stock de la variante específica
-          updatedVariants[variantIndex] = {
-            ...updatedVariants[variantIndex],
-            stock: (updatedVariants[variantIndex].stock || 0) + (item.quantity || 0)
-          };
-          
-          // Recalcular stock total sumando todas las variantes
-          const totalStock = updatedVariants.reduce((sum, v) => sum + (v.stock || 0), 0);
-          
-          transaction.update(ref, {
-            variants: updatedVariants,
-            stock: totalStock,
-            updatedAt: serverTimestamp(),
-            updatedBy: userId,
-          });
-        }
-      } else {
-        // Producto sin variantes: restaurar stock general
+        // Recalcular stock total sumando todas las variantes
+        const totalStock = updatedVariants.reduce((sum, v) => sum + (v.stock || 0), 0);
+        
         transaction.update(ref, {
-          stock: (productData.stock ?? 0) + (item.quantity || 0),
+          variants: updatedVariants,
+          stock: totalStock,
+          updatedAt: serverTimestamp(),
+          updatedBy: userId,
+        });
+      } else {
+        // Producto sin variantes: sumar todas las cantidades
+        const totalQuantity = productItems.reduce((sum, item) => sum + (item.quantity || 0), 0);
+        
+        transaction.update(ref, {
+          stock: (productData.stock ?? 0) + totalQuantity,
           updatedAt: serverTimestamp(),
           updatedBy: userId,
         });
       }
-    }
+    });
 
     // Mark order as cancelled
     transaction.update(orderRef, {
