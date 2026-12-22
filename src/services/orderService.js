@@ -308,17 +308,48 @@ export async function cancelOrder(orderId, userId) {
     }
 
     // ── Writes ───────────────────────────────────────────────────────────
-    // Restore physical stock for each item
+    // Restore physical stock for each item (con soporte para variantes)
     const validItems = (order.items || []).filter((item) => item.productId);
     for (let i = 0; i < productRefs.length; i++) {
       if (!productSnaps[i].exists()) continue;
-      const data = productSnaps[i].data();
+      
+      const productData = productSnaps[i].data();
       const item = validItems[i];
-      transaction.update(productRefs[i], {
-        stock: (data.stock ?? 0) + (item.quantity || 0),
-        updatedAt: serverTimestamp(),
-        updatedBy: userId,
-      });
+      const ref = productRefs[i];
+      
+      // Si el producto tiene variantes, restaurar stock de la variante específica
+      if (productData.hasVariants && productData.variants && item.variantId) {
+        const variants = productData.variants || [];
+        const variantIndex = variants.findIndex(v => v.id === item.variantId);
+        
+        if (variantIndex !== -1) {
+          // Crear copia del array de variantes
+          const updatedVariants = [...variants];
+          
+          // Restaurar stock de la variante específica
+          updatedVariants[variantIndex] = {
+            ...updatedVariants[variantIndex],
+            stock: (updatedVariants[variantIndex].stock || 0) + (item.quantity || 0)
+          };
+          
+          // Recalcular stock total sumando todas las variantes
+          const totalStock = updatedVariants.reduce((sum, v) => sum + (v.stock || 0), 0);
+          
+          transaction.update(ref, {
+            variants: updatedVariants,
+            stock: totalStock,
+            updatedAt: serverTimestamp(),
+            updatedBy: userId,
+          });
+        }
+      } else {
+        // Producto sin variantes: restaurar stock general
+        transaction.update(ref, {
+          stock: (productData.stock ?? 0) + (item.quantity || 0),
+          updatedAt: serverTimestamp(),
+          updatedBy: userId,
+        });
+      }
     }
 
     // Mark order as cancelled

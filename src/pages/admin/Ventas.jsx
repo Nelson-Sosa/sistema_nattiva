@@ -263,16 +263,16 @@ function CartPanel({
       {cart.length > 0 && (
         <div className="shrink-0 border-t border-border bg-white px-3 py-2.5 space-y-2">
             
-            {/* Cliente y Descuento lado a lado */}
-            <div className="flex items-start gap-2">
+            {/* Cliente y Descuento lado a lado (grid 2 columnas) */}
+            <div className="grid grid-cols-2 gap-2">
               
               {/* Selector de Cliente */}
-              <div className="min-w-0 flex-1">
+              <div>
                 <label className="block text-xs font-medium text-gray-500 mb-0.5">Cliente</label>
                 <select
                   value={selectedClientId}
                   onChange={(e) => onClientIdChange(e.target.value)}
-                  className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-sm text-gray-800 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  className="w-full rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm text-gray-800 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 >
                   <option value="">Cliente general</option>
                   {clients.map((c) => (
@@ -282,36 +282,31 @@ function CartPanel({
               </div>
 
               {/* Selector de Descuento */}
-              <div className={discountType === "none" ? "w-28 shrink-0" : "w-40 shrink-0"}>
+              <div>
                 <label className="block text-xs font-medium text-gray-500 mb-0.5">Descuento</label>
                 <div className="flex gap-1.5">
                   <select
                     value={discountType}
                     onChange={(e) => onDiscountTypeChange(e.target.value)}
-                    className={`${discountType === "none" ? "w-full" : "w-[66px] shrink-0"} rounded-lg border border-gray-200 px-2 py-1.5 text-sm text-gray-700 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20`}
+                    className="w-16 rounded-lg border border-gray-200 px-1.5 py-1.5 text-xs text-gray-700 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                   >
-                    <option value="none">Sin desc.</option>
+                    <option value="none">Sin</option>
                     <option value="percentage">%</option>
-                    <option value="fixed">Fijo</option>
+                    <option value="fixed">Gs</option>
                   </select>
                   {discountType !== "none" && (
-                    <div className="relative min-w-0 flex-1">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={discountValue}
-                        onChange={(e) => onDiscountValueChange(e.target.value)}
-                        placeholder={discountType === "percentage" ? "10" : "5000"}
-                        className="w-full rounded-lg border border-gray-200 px-2 py-1.5 pr-6 text-sm text-gray-800 placeholder-gray-400 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                      />
-                      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">
-                        {discountType === "percentage" ? "%" : "Gs"}
-                      </span>
-                    </div>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={discountValue}
+                      onChange={(e) => onDiscountValueChange(e.target.value)}
+                      placeholder={discountType === "percentage" ? "10" : "5000"}
+                      className="flex-1 min-w-0 rounded-lg border border-gray-200 px-2 py-1.5 text-sm text-gray-800 placeholder-gray-400 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
                   )}
                 </div>
                 {discount > 0 && (
-                  <p className="mt-0.5 text-right text-[11px] text-emerald-600 font-medium">
+                  <p className="mt-0.5 text-[10px] text-emerald-600 font-medium">
                     -{formatCurrency(discount)}
                   </p>
                 )}
