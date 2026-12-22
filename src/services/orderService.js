@@ -332,6 +332,8 @@ export async function cancelOrder(orderId, userId) {
     // Restore physical stock for each item (con soporte para variantes)
     const validItems = (order.items || []).filter((item) => item.productId);
     
+    console.log("🔄 cancelOrder - Items a restaurar:", validItems);
+    
     // Agrupar items por productId para evitar múltiples updates al mismo documento
     const itemsByProduct = validItems.reduce((acc, item, index) => {
       if (!acc[item.productId]) {
@@ -344,19 +346,39 @@ export async function cancelOrder(orderId, userId) {
       return acc;
     }, {});
 
+    console.log("📦 Productos agrupados:", Object.keys(itemsByProduct));
+
     // Procesar cada producto único una sola vez
     Object.entries(itemsByProduct).forEach(([productId, { items: productItems, snapIndex }]) => {
       const snap = productSnaps[snapIndex];
-      if (!snap.exists()) return;
+      if (!snap.exists()) {
+        console.log(`   ❌ Producto ${productId} no existe`);
+        return;
+      }
       
       const productData = snap.data();
       const ref = productRefs[snapIndex];
 
+      console.log(`\n📋 Procesando producto ${productId}:`, {
+        name: productData.name,
+        hasVariants: productData.hasVariants,
+        currentStock: productData.stock,
+        itemsCount: productItems.length
+      });
+
       // Si el producto tiene variantes, restaurar stock de TODAS las variantes afectadas
       if (productData.hasVariants && productData.variants) {
+        console.log(`   ✅ Producto CON variantes (${productData.variants.length})`);
+        
         const updatedVariants = productData.variants.map(variant => {
           // Buscar todos los items que afectan a esta variante
           const matchingItems = productItems.filter(item => item.variantId === variant.id);
+          
+          console.log(`      Variante ${variant.id} (${variant.size}-${variant.color}):`, {
+            stockActual: variant.stock,
+            matchingItems: matchingItems.length,
+            cantidadARestaurar: matchingItems.reduce((sum, item) => sum + (item.quantity || 0), 0)
+          });
           
           if (matchingItems.length > 0) {
             // Sumar las cantidades de todos los items que afectan esta variante
@@ -373,23 +395,32 @@ export async function cancelOrder(orderId, userId) {
         // Recalcular stock total sumando todas las variantes
         const totalStock = updatedVariants.reduce((sum, v) => sum + (v.stock || 0), 0);
         
+        console.log(`   📊 Stock total recalculado: ${productData.stock} → ${totalStock}`);
+        
         transaction.update(ref, {
           variants: updatedVariants,
           stock: totalStock,
           updatedAt: serverTimestamp(),
           updatedBy: userId,
         });
+        console.log(`   ✅ Actualización aplicada (CON variantes)`);
       } else {
+        console.log(`   ✅ Producto SIN variantes`);
         // Producto sin variantes: sumar todas las cantidades
         const totalQuantity = productItems.reduce((sum, item) => sum + (item.quantity || 0), 0);
+        
+        console.log(`      Stock: ${productData.stock} + ${totalQuantity} = ${(productData.stock ?? 0) + totalQuantity}`);
         
         transaction.update(ref, {
           stock: (productData.stock ?? 0) + totalQuantity,
           updatedAt: serverTimestamp(),
           updatedBy: userId,
         });
+        console.log(`   ✅ Actualización aplicada (SIN variantes)`);
       }
     });
+    
+    console.log("✅ Restauración de stock completada\n");
 
     // Mark order as cancelled
     transaction.update(orderRef, {

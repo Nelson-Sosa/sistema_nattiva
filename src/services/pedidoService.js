@@ -105,15 +105,32 @@ export async function createPedido({
     }
 
     // ── Writes: increment stockReservado for each item ────────────────────
-    for (let i = 0; i < items.length; i++) {
-      const data = productSnaps[i].data();
-      const item = items[i];
-      transaction.update(productRefs[i], {
-        stockReservado: (data.stockReservado ?? 0) + item.quantity,
+    // Agrupar items por productId para evitar múltiples updates al mismo documento
+    const itemsByProduct = items.reduce((acc, item, index) => {
+      if (!acc[item.productId]) {
+        acc[item.productId] = {
+          items: [],
+          snapIndex: index
+        };
+      }
+      acc[item.productId].items.push(item);
+      return acc;
+    }, {});
+
+    // Procesar cada producto único una sola vez
+    Object.entries(itemsByProduct).forEach(([productId, { items: productItems, snapIndex }]) => {
+      const data = productSnaps[snapIndex].data();
+      const ref = productRefs[snapIndex];
+      
+      // Sumar todas las cantidades para este producto
+      const totalQuantity = productItems.reduce((sum, item) => sum + item.quantity, 0);
+      
+      transaction.update(ref, {
+        stockReservado: (data.stockReservado ?? 0) + totalQuantity,
         updatedAt: serverTimestamp(),
         updatedBy: userId,
       });
-    }
+    });
 
     // ── Create the pedido document ────────────────────────────────────────
     const pedidoData = {
