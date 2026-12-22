@@ -102,6 +102,8 @@ export async function releaseStockReservation(transaction, items, userId) {
  * @param {string} userId
  */
 export function applyStockReservationRelease(transaction, productRefs, productSnaps, items, userId) {
+  console.log("🔓 applyStockReservationRelease - Items recibidos:", items);
+  
   // Group items by productId to avoid multiple updates to the same document
   const itemsByProduct = items.reduce((acc, item, index) => {
     if (!acc[item.productId]) {
@@ -114,10 +116,15 @@ export function applyStockReservationRelease(transaction, productRefs, productSn
     return acc;
   }, {});
 
+  console.log("📦 Productos agrupados:", Object.keys(itemsByProduct));
+
   // Process each unique product once
   Object.entries(itemsByProduct).forEach(([productId, { items: productItems, snapIndex }]) => {
     const snap = productSnaps[snapIndex];
-    if (!snap.exists()) return;
+    if (!snap.exists()) {
+      console.log(`   ❌ Producto ${productId} no existe`);
+      return;
+    }
     
     const productRef = productRefs[snapIndex];
     const data = snap.data();
@@ -126,12 +133,23 @@ export function applyStockReservationRelease(transaction, productRefs, productSn
     const totalQuantity = productItems.reduce((sum, item) => sum + item.quantity, 0);
     const currentReserved = data.stockReservado ?? 0;
 
+    console.log(`\n📋 Procesando producto ${productId}:`, {
+      name: data.name,
+      currentReserved,
+      totalQuantityToRelease: totalQuantity,
+      newReserved: Math.max(0, currentReserved - totalQuantity)
+    });
+
     transaction.update(productRef, {
       stockReservado: Math.max(0, currentReserved - totalQuantity),
       updatedAt: serverTimestamp(),
       updatedBy: userId
     });
+    
+    console.log(`   ✅ stockReservado actualizado: ${currentReserved} → ${Math.max(0, currentReserved - totalQuantity)}`);
   });
+  
+  console.log("✅ Liberación de stockReservado completada\n");
 }
 
 /**
