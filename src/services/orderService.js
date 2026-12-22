@@ -410,3 +410,31 @@ export async function cancelOrder(orderId, userId) {
 
   return { id: orderId };
 }
+
+/**
+ * Eliminar una orden permanentemente (solo para órdenes anuladas)
+ * @param {string} orderId - ID de la orden
+ * @throws {Error} - Si la orden no está anulada o no existe
+ */
+export async function deleteOrder(orderId) {
+  const orderRef = doc(db, ORDERS_COLLECTION, orderId);
+  
+  // Verificar que la orden existe y está anulada
+  const orderSnap = await getDoc(orderRef);
+  if (!orderSnap.exists()) {
+    throw new Error("ORDER_NOT_FOUND");
+  }
+  
+  const order = orderSnap.data();
+  if (order.status !== "cancelled") {
+    throw new Error("ORDER_NOT_CANCELLED");
+  }
+  
+  // Eliminar la orden
+  await deleteDoc(orderRef);
+  
+  clearDashboardCache();
+  invalidateSalesStatsCache();
+  
+  return { id: orderId };
+}

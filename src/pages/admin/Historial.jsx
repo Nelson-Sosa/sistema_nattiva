@@ -17,6 +17,7 @@ import {
   FileText,
   CheckCircle2,
   XCircle,
+  Trash2,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import * as orderService from "../../services/orderService";
@@ -225,6 +226,48 @@ function CancelConfirmDialog({ order, onConfirm, onClose, cancelling }) {
   );
 }
 
+function DeleteConfirmDialog({ order, onConfirm, onClose, deleting }) {
+  if (!order) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative w-full max-w-sm rounded-xl bg-white p-6 shadow-2xl">
+        <div className="flex flex-col items-center text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-100">
+            <Trash2 className="h-7 w-7 text-red-600" />
+          </div>
+          <h3 className="mt-4 text-lg font-bold text-gray-800">Eliminar venta anulada</h3>
+          <p className="mt-2 text-sm text-gray-600 leading-relaxed">
+            ¿Estás seguro de eliminar esta venta anulada por{" "}
+            <span className="font-semibold">{formatCurrency(order.total)}</span>?
+          </p>
+          <p className="mt-1 text-xs text-red-600 font-medium">
+            ⚠️ Esta acción no se puede deshacer
+          </p>
+
+          <div className="mt-6 flex w-full gap-3">
+            <button
+              onClick={onClose}
+              disabled={deleting}
+              className="flex-1 rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50"
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={onConfirm}
+              disabled={deleting}
+              className="flex-1 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+            >
+              {deleting ? "Eliminando..." : "Sí, eliminar"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function StatusBadge({ status }) {
   const isCancelled = (status || "completed") === "cancelled";
   if (isCancelled) {
@@ -279,6 +322,9 @@ export default function Historial() {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelling, setCancelling] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadOrders = useCallback(
     async (reset = false, cursor = null) => {
@@ -400,6 +446,36 @@ export default function Historial() {
       }
     } finally {
       setCancelling(false);
+    }
+  }
+
+  async function handleDeleteOrder() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await orderService.deleteOrder(deleteTarget.id);
+      toast.success("Venta eliminada correctamente");
+      
+      // Remover la orden de la lista
+      setOrders((prev) => prev.filter((o) => o.id !== deleteTarget.id));
+      setDeleteTarget(null);
+      
+      // Si estaba viendo el detalle, cerrarlo
+      if (selectedOrder?.id === deleteTarget.id) {
+        setSelectedOrder(null);
+      }
+      
+      loadTotals();
+    } catch (err) {
+      if (err.message === "ORDER_NOT_FOUND") {
+        toast.error("Venta no encontrada");
+      } else if (err.message === "ORDER_NOT_CANCELLED") {
+        toast.error("Solo se pueden eliminar ventas anuladas");
+      } else {
+        toast.error("Error al eliminar la venta");
+      }
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -597,7 +673,7 @@ export default function Historial() {
                           >
                             <Eye className="h-4 w-4" />
                           </button>
-                          {!isCancelled && (
+                          {!isCancelled ? (
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -607,6 +683,17 @@ export default function Historial() {
                               title="Anular venta"
                             >
                               <Ban className="h-4 w-4" />
+                            </button>
+                          ) : (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeleteTarget(order);
+                              }}
+                              className="rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600"
+                              title="Eliminar venta anulada"
+                            >
+                              <Trash2 className="h-4 w-4" />
                             </button>
                           )}
                         </div>
@@ -689,12 +776,19 @@ export default function Historial() {
                       >
                         <Eye className="h-4 w-4" />
                       </button>
-                      {!isCancelled && (
+                      {!isCancelled ? (
                         <button
                           onClick={() => setCancelTarget(order)}
                           className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-danger/10 hover:text-danger"
                         >
                           <Ban className="h-4 w-4" />
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => setDeleteTarget(order)}
+                          className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
                         </button>
                       )}
                     </div>
@@ -760,6 +854,15 @@ export default function Historial() {
           onConfirm={handleCancelOrder}
           onClose={() => setCancelTarget(null)}
           cancelling={cancelling}
+        />
+      )}
+
+      {deleteTarget && (
+        <DeleteConfirmDialog
+          order={deleteTarget}
+          onConfirm={handleDeleteOrder}
+          onClose={() => setDeleteTarget(null)}
+          deleting={deleting}
         />
       )}
     </PageContainer>
