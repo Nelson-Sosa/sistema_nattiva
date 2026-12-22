@@ -15,21 +15,64 @@ const PRODUCTS_COLLECTION = "products";
  * @param {import("firebase/firestore").Transaction} transaction
  * @param {import("firebase/firestore").DocumentReference[]} productRefs
  * @param {import("firebase/firestore").DocumentSnapshot[]} productSnaps
- * @param {{ productId: string, quantity: number }[]} items
+ * @param {{ productId: string, variantId?: string, quantity: number }[]} items
  * @param {string} userId
  */
 export function applyStockDecrement(transaction, productRefs, productSnaps, items, userId) {
-  for (let i = 0; i < items.length; i++) {
-    const snap = productSnaps[i];
-    const item = items[i];
-    const currentStock = snap.data().stock ?? 0;
+  // Group items by productId to avoid multiple updates to the same document
+  const itemsByProduct = items.reduce((acc, item, index) => {
+    if (!acc[item.productId]) {
+      acc[item.productId] = {
+        items: [],
+        snapIndex: index
+      };
+    }
+    acc[item.productId].items.push(item);
+    return acc;
+  }, {});
 
-    transaction.update(productRefs[i], {
-      stock: currentStock - item.quantity,
-      updatedAt: serverTimestamp(),
-      updatedBy: userId,
-    });
-  }
+  // Process each unique product once
+  Object.entries(itemsByProduct).forEach(([productId, { items: productItems, snapIndex }]) => {
+    const snap = productSnaps[snapIndex];
+    const productRef = productRefs[snapIndex];
+    const data = snap.data();
+
+    // Check if product has variants
+    if (data.hasVariants && data.variants?.length > 0) {
+      // Update each corresponding variant
+      const updatedVariants = data.variants.map(variant => {
+        const matchingItem = productItems.find(item => item.variantId === variant.id);
+        if (matchingItem) {
+          return {
+            ...variant,
+            stock: (variant.stock || 0) - matchingItem.quantity
+          };
+        }
+        return variant;
+      });
+
+      // Recalculate total stock
+      const totalStock = updatedVariants.reduce((sum, v) => sum + (v.stock || 0), 0);
+
+      // Single update for this product
+      transaction.update(productRef, {
+        variants: updatedVariants,
+        stock: totalStock,
+        updatedAt: serverTimestamp(),
+        updatedBy: userId
+      });
+    } else {
+      // Product without variants: sum all quantities for this product
+      const totalQuantity = productItems.reduce((sum, item) => sum + item.quantity, 0);
+      const currentStock = data.stock ?? 0;
+
+      transaction.update(productRef, {
+        stock: currentStock - totalQuantity,
+        updatedAt: serverTimestamp(),
+        updatedBy: userId
+      });
+    }
+  });
 }
 
 /**
@@ -55,22 +98,40 @@ export async function releaseStockReservation(transaction, items, userId) {
  * @param {import("firebase/firestore").Transaction} transaction
  * @param {import("firebase/firestore").DocumentReference[]} productRefs
  * @param {import("firebase/firestore").DocumentSnapshot[]} productSnaps
- * @param {{ productId: string, quantity: number }[]} items
+ * @param {{ productId: string, variantId?: string, quantity: number }[]} items
  * @param {string} userId
  */
 export function applyStockReservationRelease(transaction, productRefs, productSnaps, items, userId) {
-  for (let i = 0; i < items.length; i++) {
-    const snap = productSnaps[i];
-    if (!snap.exists()) continue;
-    const item = items[i];
-    const currentReserved = snap.data().stockReservado ?? 0;
+  // Group items by productId to avoid multiple updates to the same document
+  const itemsByProduct = items.reduce((acc, item, index) => {
+    if (!acc[item.productId]) {
+      acc[item.productId] = {
+        items: [],
+        snapIndex: index
+      };
+    }
+    acc[item.productId].items.push(item);
+    return acc;
+  }, {});
 
-    transaction.update(productRefs[i], {
-      stockReservado: Math.max(0, currentReserved - item.quantity),
+  // Process each unique product once
+  Object.entries(itemsByProduct).forEach(([productId, { items: productItems, snapIndex }]) => {
+    const snap = productSnaps[snapIndex];
+    if (!snap.exists()) return;
+    
+    const productRef = productRefs[snapIndex];
+    const data = snap.data();
+
+    // Calculate total quantity to release for this product
+    const totalQuantity = productItems.reduce((sum, item) => sum + item.quantity, 0);
+    const currentReserved = data.stockReservado ?? 0;
+
+    transaction.update(productRef, {
+      stockReservado: Math.max(0, currentReserved - totalQuantity),
       updatedAt: serverTimestamp(),
-      updatedBy: userId,
+      updatedBy: userId
     });
-  }
+  });
 }
 
 /**
@@ -80,24 +141,69 @@ export function applyStockReservationRelease(transaction, productRefs, productSn
  * @param {import("firebase/firestore").Transaction} transaction
  * @param {import("firebase/firestore").DocumentReference[]} productRefs
  * @param {import("firebase/firestore").DocumentSnapshot[]} productSnaps
- * @param {{ productId: string, quantity: number }[]} items
+ * @param {{ productId: string, variantId?: string, quantity: number }[]} items
  * @param {string} userId
  */
 export function applyDeliveryStockUpdate(transaction, productRefs, productSnaps, items, userId) {
-  for (let i = 0; i < items.length; i++) {
-    const snap = productSnaps[i];
-    const item = items[i];
-    const data = snap.data();
-    const currentStock = data.stock ?? 0;
-    const currentReserved = data.stockReservado ?? 0;
+  // Group items by productId to avoid multiple updates to the same document
+  const itemsByProduct = items.reduce((acc, item, index) => {
+    if (!acc[item.productId]) {
+      acc[item.productId] = {
+        items: [],
+        snapIndex: index
+      };
+    }
+    acc[item.productId].items.push(item);
+    return acc;
+  }, {});
 
-    transaction.update(productRefs[i], {
-      stock: currentStock - item.quantity,
-      stockReservado: Math.max(0, currentReserved - item.quantity),
-      updatedAt: serverTimestamp(),
-      updatedBy: userId,
-    });
-  }
+  // Process each unique product once
+  Object.entries(itemsByProduct).forEach(([productId, { items: productItems, snapIndex }]) => {
+    const snap = productSnaps[snapIndex];
+    const productRef = productRefs[snapIndex];
+    const data = snap.data();
+
+    // Calculate total quantity for this product
+    const totalQuantity = productItems.reduce((sum, item) => sum + item.quantity, 0);
+
+    // Check if product has variants
+    if (data.hasVariants && data.variants?.length > 0) {
+      // Update each corresponding variant
+      const updatedVariants = data.variants.map(variant => {
+        const matchingItem = productItems.find(item => item.variantId === variant.id);
+        if (matchingItem) {
+          return {
+            ...variant,
+            stock: (variant.stock || 0) - matchingItem.quantity
+          };
+        }
+        return variant;
+      });
+
+      // Recalculate total stock
+      const totalStock = updatedVariants.reduce((sum, v) => sum + (v.stock || 0), 0);
+
+      // Single update for this product (stock decrement + reservation release)
+      transaction.update(productRef, {
+        variants: updatedVariants,
+        stock: totalStock,
+        stockReservado: Math.max(0, (data.stockReservado || 0) - totalQuantity),
+        updatedAt: serverTimestamp(),
+        updatedBy: userId
+      });
+    } else {
+      // Product without variants
+      const currentStock = data.stock ?? 0;
+      const currentReserved = data.stockReservado ?? 0;
+
+      transaction.update(productRef, {
+        stock: currentStock - totalQuantity,
+        stockReservado: Math.max(0, currentReserved - totalQuantity),
+        updatedAt: serverTimestamp(),
+        updatedBy: userId
+      });
+    }
+  });
 }
 
 /**
