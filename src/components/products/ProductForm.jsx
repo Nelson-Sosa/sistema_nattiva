@@ -327,9 +327,12 @@ export default function ProductForm({ initialData, categories, onSubmit, onCance
                     name="salePriceMode"
                     value="manual"
                     checked={form.salePriceMode === "manual"}
-                    onChange={(e) => {
-                      handleChange("salePriceMode", e.target.value);
-                      handleChange("profitMargin", "");
+                    onChange={() => {
+                      setForm(prev => ({
+                        ...prev,
+                        salePriceMode: "manual",
+                        profitMargin: ""
+                      }));
                     }}
                     className="mt-0.5 h-4 w-4 border-gray-300 text-primary focus:ring-2 focus:ring-primary/20"
                   />
@@ -363,7 +366,9 @@ export default function ProductForm({ initialData, categories, onSubmit, onCance
                     name="salePriceMode"
                     value="percentage"
                     checked={form.salePriceMode === "percentage"}
-                    onChange={(e) => handleChange("salePriceMode", e.target.value)}
+                    onChange={() => {
+                      setForm(prev => ({ ...prev, salePriceMode: "percentage" }));
+                    }}
                     className="mt-0.5 h-4 w-4 border-gray-300 text-primary focus:ring-2 focus:ring-primary/20"
                   />
                   <div className="flex-1">
