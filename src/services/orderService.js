@@ -418,21 +418,31 @@ export async function cancelOrder(orderId, userId) {
  * @throws {Error} - Si la orden no está anulada o no existe
  */
 export async function deleteOrder(orderId) {
+  console.log("🗑️ Intentando eliminar orden:", orderId);
+  
   const orderRef = doc(db, ORDERS_COLLECTION, orderId);
   
   // Verificar que la orden existe y está anulada
+  console.log("📋 Verificando orden en Firestore...");
   const orderSnap = await getDoc(orderRef);
+  
   if (!orderSnap.exists()) {
+    console.error("❌ Orden no encontrada:", orderId);
     throw new Error("ORDER_NOT_FOUND");
   }
   
   const order = orderSnap.data();
+  console.log("✅ Orden encontrada:", { id: orderId, status: order.status });
+  
   if (order.status !== "cancelled") {
+    console.error("❌ Orden no está anulada. Status actual:", order.status);
     throw new Error("ORDER_NOT_CANCELLED");
   }
   
   // Eliminar la orden
+  console.log("🔥 Eliminando orden de Firestore...");
   await deleteDoc(orderRef);
+  console.log("✅ Orden eliminada exitosamente");
   
   clearDashboardCache();
   invalidateSalesStatsCache();

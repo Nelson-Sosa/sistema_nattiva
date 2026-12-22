@@ -453,6 +453,7 @@ export default function Historial() {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
+      console.log("🗑️ Iniciando eliminación de orden:", deleteTarget.id);
       await orderService.deleteOrder(deleteTarget.id);
       toast.success("Venta eliminada correctamente");
       
@@ -467,12 +468,18 @@ export default function Historial() {
       
       loadTotals();
     } catch (err) {
+      console.error("❌ Error completo al eliminar:", err);
+      console.error("❌ Mensaje de error:", err.message);
+      console.error("❌ Código de error:", err.code);
+      
       if (err.message === "ORDER_NOT_FOUND") {
         toast.error("Venta no encontrada");
       } else if (err.message === "ORDER_NOT_CANCELLED") {
         toast.error("Solo se pueden eliminar ventas anuladas");
+      } else if (err.code === "permission-denied") {
+        toast.error("No tienes permisos para eliminar esta venta. Verifica las reglas de seguridad de Firebase.");
       } else {
-        toast.error("Error al eliminar la venta");
+        toast.error(`Error al eliminar la venta: ${err.message || "Error desconocido"}`);
       }
     } finally {
       setDeleting(false);

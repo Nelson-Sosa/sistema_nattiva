@@ -45,7 +45,8 @@ service cloud.firestore {
       allow read: if isAuthenticated();
       allow create: if isAdmin();
       allow update: if isAdmin();
-      allow delete: if false;
+      // Allow admin to delete cancelled orders only
+      allow delete: if isAdmin() && resource.data.status == 'cancelled';
     }
 
     // Pedidos collection (orders with multi-state lifecycle and stock reservation)
