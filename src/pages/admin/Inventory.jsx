@@ -1,9 +1,12 @@
 import { useState, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { Warehouse, Search, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
+import { Warehouse, Search, ArrowUpDown, ArrowUp, ArrowDown, Package } from "lucide-react";
+import toast from "react-hot-toast";
+import { useAuth } from "../../context/AuthContext";
 import { useProducts } from "../../hooks/useProducts";
+import * as productService from "../../services/productService";
 import PageContainer from "../../components/layout/PageContainer";
-import { StockBadge } from "../../components/products";
+import { StockBadge, EditStockModal } from "../../components/products";
 
 function getStockStatus(stock, minimumStock) {
   if (stock <= 0) return "out";
@@ -13,14 +16,63 @@ function getStockStatus(stock, minimumStock) {
 
 export default function Inventory() {
   const navigate = useNavigate();
-  const { products, loading } = useProducts();
+  const { user } = useAuth();
+  const { products, loading, reload } = useProducts();
   const [search, setSearch] = useState("");
   const [stockFilter, setStockFilter] = useState("all");
   const [sortDir, setSortDir] = useState("asc");
 
+  const [editStockTarget, setEditStockTarget] = useState(null);
+  const [editStockLoading, setEditStockLoading] = useState(false);
+
   const handleSort = useCallback(() => {
     setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
   }, []);
+
+  function openEditStockModal(prod, e) {
+    e.stopPropagation(); // Evitar que se active el navigate
+    setEditStockTarget(prod);
+  }
+
+  async function handleEditStock(data) {
+    if (!editStockTarget) return;
+    setEditStockLoading(true);
+    
+    try {
+      if (editStockTarget.hasVariants) {
+        // Actualizar stock de variantes
+        await productService.updateStock(
+          editStockTarget.id,
+          null,
+          data.variants,
+          user.uid
+        );
+      } else {
+        // Actualizar stock general
+        await productService.updateStock(
+          editStockTarget.id,
+          data.stock,
+          null,
+          user.uid
+        );
+      }
+      
+      toast.success("Stock actualizado correctamente");
+      setEditStockTarget(null);
+      reload();
+    } catch (err) {
+      console.error("Error al actualizar stock:", err);
+      if (err.message === "PRODUCT_NOT_FOUND") {
+        toast.error("Producto no encontrado");
+      } else if (err.message === "NEGATIVE_STOCK") {
+        toast.error("El stock no puede ser negativo");
+      } else {
+        toast.error("Ocurrió un error al actualizar el stock");
+      }
+    } finally {
+      setEditStockLoading(false);
+    }
+  }
 
   const processed = useMemo(() => {
     let result = products;
@@ -117,6 +169,7 @@ export default function Inventory() {
                   <th className="px-2 sm:px-4 py-3 text-xs font-semibold uppercase tracking-wider text-emerald-600">Disponible</th>
                   <th className="px-2 sm:px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">Mínimo</th>
                   <th className="px-2 sm:px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">Estado</th>
+                  <th className="px-2 sm:px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -157,6 +210,16 @@ export default function Inventory() {
                       <td className="px-2 sm:px-4 py-3">
                         <StockBadge stock={prod.stock} minimumStock={prod.minimumStock} />
                       </td>
+                      <td className="px-2 sm:px-4 py-3 text-right">
+                        <button
+                          onClick={(e) => openEditStockModal(prod, e)}
+                          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-purple-50 hover:text-purple-600"
+                          title="Editar stock"
+                        >
+                          <Package className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">Editar</span>
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -165,6 +228,15 @@ export default function Inventory() {
           </div>
         )}
       </div>
+
+      {editStockTarget && (
+        <EditStockModal
+          product={editStockTarget}
+          onConfirm={handleEditStock}
+          onCancel={() => setEditStockTarget(null)}
+          loading={editStockLoading}
+        />
+      )}
     </PageContainer>
   );
 }
