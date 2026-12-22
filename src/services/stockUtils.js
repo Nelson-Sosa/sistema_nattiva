@@ -145,6 +145,8 @@ export function applyStockReservationRelease(transaction, productRefs, productSn
  * @param {string} userId
  */
 export function applyDeliveryStockUpdate(transaction, productRefs, productSnaps, items, userId) {
+  console.log("🔥 applyDeliveryStockUpdate - Items recibidos:", items);
+  
   // Group items by productId to avoid multiple updates to the same document
   const itemsByProduct = items.reduce((acc, item, index) => {
     if (!acc[item.productId]) {
@@ -157,20 +159,40 @@ export function applyDeliveryStockUpdate(transaction, productRefs, productSnaps,
     return acc;
   }, {});
 
+  console.log("📦 Productos agrupados:", Object.keys(itemsByProduct));
+
   // Process each unique product once
   Object.entries(itemsByProduct).forEach(([productId, { items: productItems, snapIndex }]) => {
     const snap = productSnaps[snapIndex];
     const productRef = productRefs[snapIndex];
     const data = snap.data();
 
+    console.log(`\n📋 Procesando producto ${productId}:`, {
+      name: data.name,
+      hasVariants: data.hasVariants,
+      variantsCount: data.variants?.length || 0,
+      currentStock: data.stock,
+      currentReserved: data.stockReservado,
+      itemsCount: productItems.length
+    });
+
     // Calculate total quantity for this product
     const totalQuantity = productItems.reduce((sum, item) => sum + item.quantity, 0);
+    console.log(`   Total quantity para este producto: ${totalQuantity}`);
 
     // Check if product has variants
     if (data.hasVariants && data.variants?.length > 0) {
+      console.log(`   ✅ Producto CON variantes`);
+      
       // Update each corresponding variant
       const updatedVariants = data.variants.map(variant => {
         const matchingItem = productItems.find(item => item.variantId === variant.id);
+        console.log(`      Variante ${variant.id} (${variant.size}-${variant.color}):`, {
+          stockActual: variant.stock,
+          matchingItem: matchingItem ? `qty: ${matchingItem.quantity}` : 'NO MATCH',
+          nuevoStock: matchingItem ? (variant.stock || 0) - matchingItem.quantity : variant.stock
+        });
+        
         if (matchingItem) {
           return {
             ...variant,
@@ -182,6 +204,7 @@ export function applyDeliveryStockUpdate(transaction, productRefs, productSnaps,
 
       // Recalculate total stock
       const totalStock = updatedVariants.reduce((sum, v) => sum + (v.stock || 0), 0);
+      console.log(`   📊 Stock total recalculado: ${data.stock} → ${totalStock}`);
 
       // Single update for this product (stock decrement + reservation release)
       transaction.update(productRef, {
@@ -191,10 +214,14 @@ export function applyDeliveryStockUpdate(transaction, productRefs, productSnaps,
         updatedAt: serverTimestamp(),
         updatedBy: userId
       });
+      console.log(`   ✅ Actualización aplicada (CON variantes)`);
     } else {
-      // Product without variants
+      console.log(`   ✅ Producto SIN variantes`);
       const currentStock = data.stock ?? 0;
       const currentReserved = data.stockReservado ?? 0;
+
+      console.log(`      Stock: ${currentStock} - ${totalQuantity} = ${currentStock - totalQuantity}`);
+      console.log(`      Reservado: ${currentReserved} - ${totalQuantity} = ${Math.max(0, currentReserved - totalQuantity)}`);
 
       transaction.update(productRef, {
         stock: currentStock - totalQuantity,
@@ -202,8 +229,11 @@ export function applyDeliveryStockUpdate(transaction, productRefs, productSnaps,
         updatedAt: serverTimestamp(),
         updatedBy: userId
       });
+      console.log(`   ✅ Actualización aplicada (SIN variantes)`);
     }
   });
+  
+  console.log("✅ applyDeliveryStockUpdate completado\n");
 }
 
 /**

@@ -117,13 +117,15 @@ export async function createPedido({
 
     // ── Create the pedido document ────────────────────────────────────────
     const pedidoData = {
-      items: items.map(({ productId, name, sku, quantity, unitPrice, subtotal: itemSubtotal }) => ({
+      items: items.map(({ productId, name, sku, quantity, unitPrice, subtotal: itemSubtotal, variantId, variantName }) => ({
         productId,
         name,
         sku: sku || "",
         quantity,
         unitPrice,
         subtotal: itemSubtotal,
+        variantId: variantId || null,
+        variantName: variantName || null,
       })),
       subtotal,
       discountType: discountType || null,
