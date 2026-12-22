@@ -73,7 +73,8 @@ export default function ProductForm({ initialData, categories, onSubmit, onCance
       const purchasePrice = parseFloat(value) || 0;
       const margin = parseFloat(form.profitMargin) || 0;
       const calculatedSalePrice = purchasePrice + (purchasePrice * margin / 100);
-      next.salePrice = calculatedSalePrice > 0 ? calculatedSalePrice.toFixed(2) : "";
+      // Redondear y guardar como número entero (sin decimales para Guaraníes)
+      next.salePrice = calculatedSalePrice > 0 ? Math.round(calculatedSalePrice).toString() : "";
     }
     
     // Si cambia el margen de ganancia, recalcular precio de venta
@@ -81,7 +82,8 @@ export default function ProductForm({ initialData, categories, onSubmit, onCance
       const purchasePrice = parseFloat(form.purchasePrice) || 0;
       const margin = parseFloat(value) || 0;
       const calculatedSalePrice = purchasePrice + (purchasePrice * margin / 100);
-      next.salePrice = calculatedSalePrice > 0 ? calculatedSalePrice.toFixed(2) : "";
+      // Redondear y guardar como número entero (sin decimales para Guaraníes)
+      next.salePrice = calculatedSalePrice > 0 ? Math.round(calculatedSalePrice).toString() : "";
     }
     
     setForm(next);
