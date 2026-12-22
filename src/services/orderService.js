@@ -36,7 +36,15 @@ export async function createOrder({ items, subtotal, discountType, discountValue
 
   await runTransaction(db, async (transaction) => {
     // ── Reads first (Firestore rule) ─────────────────────────────────────
-    const productRefs = items.map((item) => getProductRef(item.productId));
+    // Agrupar items por productId para evitar lecturas/escrituras duplicadas
+    const itemsByProduct = items.reduce((acc, item) => {
+      if (!acc[item.productId]) acc[item.productId] = [];
+      acc[item.productId].push(item);
+      return acc;
+    }, {});
+
+    const uniqueProductIds = Object.keys(itemsByProduct);
+    const productRefs = uniqueProductIds.map((id) => getProductRef(id));
 
     const productSnaps = await Promise.all(
       productRefs.map((ref) => transaction.get(ref)),
@@ -48,67 +56,79 @@ export async function createOrder({ items, subtotal, discountType, discountValue
     }
 
     // ── Validate stock ───────────────────────────────────────────────────
-    for (let i = 0; i < items.length; i++) {
+    for (let i = 0; i < uniqueProductIds.length; i++) {
+      const productId = uniqueProductIds[i];
       const snap = productSnaps[i];
-      const item = items[i];
+      const itemsForProduct = itemsByProduct[productId];
+      
       if (!snap.exists()) {
-        throw new Error(`PRODUCT_NOT_FOUND:${item.productId}`);
+        throw new Error(`PRODUCT_NOT_FOUND:${productId}`);
       }
       
       const productData = snap.data();
       
-      // Si el producto tiene variantes, verificar stock de la variante específica
-      if (productData.hasVariants && productData.variants && item.variantId) {
-        const variant = productData.variants.find(v => v.id === item.variantId);
-        if (!variant) {
-          throw new Error(`VARIANT_NOT_FOUND:${item.productId}`);
-        }
-        if (variant.stock < item.quantity) {
-          throw new Error(`INSUFFICIENT_STOCK:${item.productId}:${productData.name} (${variant.size} - ${variant.color})`);
-        }
-      } else {
-        // Producto sin variantes: verificar stock general
-        const currentStock = productData.stock ?? 0;
-        if (currentStock < item.quantity) {
-          throw new Error(`INSUFFICIENT_STOCK:${item.productId}:${productData.name}`);
+      // Validar stock para cada item de este producto
+      for (const item of itemsForProduct) {
+        if (productData.hasVariants && productData.variants && item.variantId) {
+          const variant = productData.variants.find(v => v.id === item.variantId);
+          if (!variant) {
+            throw new Error(`VARIANT_NOT_FOUND:${item.productId}`);
+          }
+          if (variant.stock < item.quantity) {
+            throw new Error(`INSUFFICIENT_STOCK:${item.productId}:${productData.name} (${variant.size} - ${variant.color})`);
+          }
+        } else {
+          // Producto sin variantes: verificar stock general
+          const currentStock = productData.stock ?? 0;
+          if (currentStock < item.quantity) {
+            throw new Error(`INSUFFICIENT_STOCK:${item.productId}:${productData.name}`);
+          }
         }
       }
     }
 
     // ── Writes ───────────────────────────────────────────────────────────
-    // Decrementar stock (con soporte para variantes)
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
+    // Decrementar stock (agrupado por producto para evitar sobrescrituras)
+    for (let i = 0; i < uniqueProductIds.length; i++) {
+      const productId = uniqueProductIds[i];
       const snap = productSnaps[i];
       const productData = snap.data();
       const ref = productRefs[i];
+      const itemsForProduct = itemsByProduct[productId];
       
-      if (productData.hasVariants && productData.variants && item.variantId) {
-        // Decrementar stock de la variante específica
-        const variants = productData.variants || [];
-        const variantIndex = variants.findIndex(v => v.id === item.variantId);
+      if (productData.hasVariants && productData.variants) {
+        // Producto con variantes: actualizar TODAS las variantes de este producto a la vez
+        const updatedVariants = [...productData.variants];
         
-        if (variantIndex !== -1) {
-          const updatedVariants = [...variants];
-          updatedVariants[variantIndex] = {
-            ...updatedVariants[variantIndex],
-            stock: updatedVariants[variantIndex].stock - item.quantity
-          };
-          
-          const totalStock = updatedVariants.reduce((sum, v) => sum + v.stock, 0);
-          
-          transaction.update(ref, {
-            variants: updatedVariants,
-            stock: totalStock,
-            updatedAt: serverTimestamp(),
-            updatedBy: userId,
-          });
-        }
-      } else {
-        // Decrementar stock general
-        const currentStock = snap.data().stock ?? 0;
+        // Decrementar stock de cada variante vendida
+        itemsForProduct.forEach(item => {
+          if (item.variantId) {
+            const variantIndex = updatedVariants.findIndex(v => v.id === item.variantId);
+            if (variantIndex !== -1) {
+              updatedVariants[variantIndex] = {
+                ...updatedVariants[variantIndex],
+                stock: updatedVariants[variantIndex].stock - item.quantity
+              };
+            }
+          }
+        });
+        
+        // Recalcular stock total
+        const totalStock = updatedVariants.reduce((sum, v) => sum + v.stock, 0);
+        
         transaction.update(ref, {
-          stock: currentStock - item.quantity,
+          variants: updatedVariants,
+          stock: totalStock,
+          updatedAt: serverTimestamp(),
+          updatedBy: userId,
+        });
+      } else {
+        // Producto sin variantes: sumar todas las cantidades y decrementar una vez
+        const totalQuantity = itemsForProduct.reduce((sum, item) => sum + item.quantity, 0);
+        const currentStock = productData.stock ?? 0;
+        
+        transaction.update(ref, {
+          stock: currentStock - totalQuantity,
           updatedAt: serverTimestamp(),
           updatedBy: userId,
         });
